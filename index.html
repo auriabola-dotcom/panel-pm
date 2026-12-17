@@ -1,0 +1,397 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdnjs.cloudflare.com https://www.gstatic.com https://apis.google.com; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://panel-pm-default-rtdb.europe-west1.firebasedatabase.app wss://panel-pm-default-rtdb.europe-west1.firebasedatabase.app https://*.europe-west1.firebasedatabase.app wss://*.europe-west1.firebasedatabase.app https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.gstatic.com; frame-src https://panel-pm.firebaseapp.com; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex, nofollow">
+<title>Panel</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M2 12l4-5 3 3 5-7' fill='none' stroke='%232f6fd0' stroke-width='2'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="estilo.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<main id="puerta">
+<h1>Panel</h1>
+<p id="puerta-texto" role="status">Cargando…</p>
+<button id="entrar" type="button" hidden>Entrar con Google</button>
+</main>
+<div id="panel" hidden>
+<div class="barra"><span id="estado" class="estado" role="status"></span><span id="avisos"></span><button id="salir" type="button" hidden>Salir</button></div>
+<div class="cp">
+  <header class="cp-head" id="resumen">
+    <div class="cp-head-row">
+      <div class="cp-eyebrow">Polymarket · cuenta en pUSD</div>
+    </div>
+    <div class="cp-title-row">
+      <h1 class="cp-title">Cartera Polymarket</h1>
+      <span class="cp-corte js-corte" hidden><span class="js-corte-texto" data-source="epocas"></span><button type="button" class="js-corte-quitar">quitar</button></span>
+    </div>
+    <p class="cp-take">
+      Tu cartera vale <b class="dash-skeleton" data-source="resumen" data-field="total" data-row="0">—</b>:
+      <b class="dash-skeleton" data-source="resumen" data-field="valor_posiciones" data-row="0">—</b> en
+      <b class="dash-skeleton" data-source="resumen" data-field="posiciones" data-row="0">—</b> posiciones abiertas y
+      <b class="dash-skeleton" data-source="resumen" data-field="efectivo" data-row="0">—</b> sin invertir.
+    </p>
+    <div class="cp-tabs" role="tablist" aria-label="Pestañas">
+      <button type="button" role="tab" id="tab-resultados" aria-controls="resultados" aria-selected="true" data-tab="resultados">Resultados</button>
+      <button type="button" role="tab" id="tab-optimizacion" aria-controls="optimizacion" aria-selected="false" data-tab="optimizacion">Optimización</button>
+    </div>
+    <div class="cp-ctl" id="controles">
+      <div class="cp-seg js-periodo" role="group" aria-label="Periodo">
+        <button type="button" data-v="7">7 días</button><button type="button" data-v="14">14 días</button><button type="button" data-v="30">30 días</button><button type="button" data-v="todo">Todo</button>
+      </div>
+      <div class="cp-seg js-modo" role="group" aria-label="Papel o dinero">
+        <button type="button" data-v="papel">Papel</button><button type="button" data-v="dinero">Dinero</button>
+      </div>
+      <span class="js-ctl-nota"></span>
+    </div>
+  </header>
+  <div class="cp-tab" id="resultados" role="tabpanel" aria-labelledby="tab-resultados">
+  <section class="cp-k3" id="ganancia" aria-label="Cuánto llevas ganado">
+    <div>
+      <span class="cp-label">Ganado en cerradas</span>
+      <span class="cp-big js-tone dash-skeleton" data-source="ganancia" data-field="ganancia_realizada" data-row="0">—</span>
+      <span class="cp-pct js-tone dash-skeleton" data-source="ganancia" data-field="ganancia_realizada_pct" data-row="0">—</span>
+      <span class="cp-sub"><b class="cp-count dash-skeleton" data-source="ganancia" data-field="cerradas" data-row="0">—</b> cerradas: <span class="dash-skeleton" data-source="ganancia" data-field="ganadas" data-row="0">—</span> con ganancia y <span class="dash-skeleton" data-source="ganancia" data-field="perdidas" data-row="0">—</span> con pérdida</span>
+      <span class="cp-sub">Lo ya vendido o cobrado, frente a lo que te costó</span>
+    </div>
+    <div>
+      <span class="cp-label">Abiertas ahora</span>
+      <span class="cp-big js-tone dash-skeleton" data-source="ganancia" data-field="ganancia_abierta" data-row="0">—</span>
+      <span class="cp-pct js-tone dash-skeleton" data-source="ganancia" data-field="beneficio_pct" data-row="0">—</span>
+      <span class="cp-sub">Sobre lo invertido en ellas, si vendieras ahora</span>
+    </div>
+    <div>
+      <span class="cp-label">Total ganado</span>
+      <span class="cp-big js-tone dash-skeleton" data-source="ganancia" data-field="ganancia_total" data-row="0">—</span>
+      <span class="cp-pct js-tone dash-skeleton" data-source="ganancia" data-field="ganancia_total_pct" data-row="0">—</span>
+      <span class="cp-sub">Cerradas + abiertas, sobre todo lo invertido en ellas (sin depósitos ni retiradas)</span>
+    </div>
+    <div>
+      <span class="cp-label">Entra de lo que quiere</span>
+      <span class="cp-big dash-skeleton" data-source="capacidad" data-field="entra_8" data-row="0">—</span>
+      <span class="cp-sub">En las últimas <span data-source="capacidad" data-field="reales_8" data-row="0">8</span> REAL con dinero. El detalle, en Optimización, «¿Cabe más dinero?»</span>
+    </div>
+  </section>
+  <section class="cp-card" id="ganancia-tiempo">
+    <div class="cp-card-head">
+      <h2 class="cp-card-title">Total ganado con el tiempo</h2>
+      <p class="cp-note js-curva-nota"></p>
+    </div>
+    <div class="cp-viz js-curva" data-source="historial epocas senales"></div>
+  </section>
+  <section class="cp-card" id="posiciones">
+    <div class="cp-card-head">
+      <h2 class="cp-card-title">Posiciones abiertas</h2>
+      <p class="cp-note">«Ahora» es el precio al que podrías vender, el que apunta el bot de Python cada minuto (si no lo sigue, el de Polymarket); el dashboard lo recoge cada vez que se actualiza. La pista va de 0 a 1: ○ es tu precio de entrada, ● el precio de ahora (verde si va a favor) y ◆ la probabilidad que dio Opus, o sea, hasta dónde creía que debía llegar. Las columnas de la derecha son del mercado entero, de la foto horaria que guarda bot-real: liquidez (dinero en órdenes cerca del precio), volumen negociado en 6, 12 y 24 h («—» hasta tener fotos de hace ese tiempo), interés abierto (acciones en circulación: cada par SÍ + NO vale 1 $) y capitalización de tu opción (interés abierto × su precio).</p>
+    </div>
+    <div class="cp-table-wrap">
+      <table class="cp-table js-pos" data-source="posiciones" data-row-key="id">
+        <thead>
+          <tr>
+            <th data-field="num" class="num" title="Número de la REAL del bot de Python (#N de los avisos de Telegram)"><button type="button" data-sort="num">#</button></th>
+            <th data-field="mercado"><button type="button" data-sort="mercado">Mercado</button></th>
+            <th data-field="opcion" class="opt-col"><button type="button" data-sort="opcion">Opción</button></th>
+            <th data-field="entrada"><button type="button" data-sort="entrada">Entraste</button></th>
+            <th data-field="acciones" class="num opt-col"><button type="button" data-sort="acciones">Acciones</button></th>
+            <th data-field="precio_entrada" class="num"><button type="button" data-sort="precio_entrada">Entrada</button></th>
+            <th data-field="precio_actual" class="num"><button type="button" data-sort="precio_actual">Ahora</button></th>
+            <th data-field="invertido" class="num opt-col"><button type="button" data-sort="invertido">Invertido</button></th>
+            <th data-field="valor" class="num"><button type="button" data-sort="valor">Valor</button></th>
+            <th data-field="beneficio" class="num"><button type="button" data-sort="beneficio">Beneficio</button></th>
+            <th data-field="beneficio_pct" class="num"><button type="button" data-sort="beneficio_pct">%</button></th>
+            <th data-field="liquidez" class="num opt-col"><button type="button" data-sort="liquidez">Liquidez</button></th>
+            <th data-field="volumen_6h" class="num opt-col"><button type="button" data-sort="volumen_6h">Vol. 6 h</button></th>
+            <th data-field="volumen_12h" class="num opt-col"><button type="button" data-sort="volumen_12h">Vol. 12 h</button></th>
+            <th data-field="volumen_24h" class="num opt-col"><button type="button" data-sort="volumen_24h">Vol. 24 h</button></th>
+            <th data-field="interes_abierto" class="num opt-col"><button type="button" data-sort="interes_abierto">Int. abierto</button></th>
+            <th data-field="capitalizacion" class="num opt-col"><button type="button" data-sort="capitalizacion">Cap.</button></th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+  <section class="cp-card" id="reales">
+    <div class="cp-card-head">
+      <h2 class="cp-card-title">Qué hizo bot-real con cada REAL</h2>
+      <p class="cp-note">Cada REAL del bot de Python desde el 23/10, de la más reciente a la más antigua. «#» es su número en el bot de Python (el mismo que en su dashboard y en Telegram). 🟢 bot-real compró y la tienes, o ya la cerró él (vendida por el bot o cobrada al resolverse), 🔵 tuvo dinero y la vendiste tú a mano, 🟡 Python la hizo REAL pero bot-real no puso dinero (con el motivo), ❔ no se sabe. El emoji del tipo y la confianza de Opus (sobre 10) son los mismos que en el dashboard del bot de Python. «Entró» es lo que se compró de verdad y «Tocaba», lo que quería meter; «Ganancia real» son los dólares de verdad, solo cuando ya está cerrada (en las vendidas a mano, con lo que cobraste).</p>
+      <p class="cp-chips js-reales-sum" data-source="reales_resumen" aria-label="REAL por estado del dinero"></p>
+    </div>
+    <div class="cp-table-wrap">
+      <table class="cp-table js-reales" data-source="reales" data-row-key="id">
+        <thead>
+          <tr>
+            <th data-field="id" class="num">#</th>
+            <th data-field="fecha">Fecha</th>
+            <th data-field="dinero_texto">Dinero</th>
+            <th data-field="tipo_texto">Tipo</th>
+            <th data-field="confianza_texto" class="num">Conf.</th>
+            <th data-field="mercado">Mercado</th>
+            <th data-field="entro_usd" class="num">Entró</th>
+            <th data-field="previsto_usd" class="num opt-col">Tocaba</th>
+            <th data-field="ganancia_usd" class="num">Ganancia real</th>
+            <th data-field="motivo" class="opt-col">Por qué sin dinero</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+  <section class="cp-card cp-leyenda" id="leyenda">
+    <details>
+      <summary>Cómo leer los colores y emojis (pulsa para abrir)</summary>
+      <p class="cp-note">Los mismos que en el dashboard y el Telegram del bot de Python. Los emojis salen de su catálogo, así que si añade un tipo nuevo aparece aquí solo.</p>
+      <h3>El color: el dinero</h3>
+      <div class="cp-table-wrap"><table class="cp-table js-ley-dinero" data-source="leyenda" data-row-key="id"><thead><tr><th data-field="icono" class="cp-ico"></th><th data-field="nombre" class="cp-name">Estado</th><th data-field="cuando">Qué significa</th></tr></thead><tbody></tbody></table></div>
+      <h3>El emoji: tipos que pueden ir con dinero (REAL)</h3>
+      <div class="cp-table-wrap"><table class="cp-table js-ley-real" data-source="leyenda" data-row-key="id"><thead><tr><th data-field="icono" class="cp-ico"></th><th data-field="nombre" class="cp-name">Tipo</th><th data-field="cuando">Cuándo</th><th data-field="salida">Cómo se sale</th></tr></thead><tbody></tbody></table></div>
+      <h3>El emoji: sombras (sin dinero; solo en Python)</h3>
+      <div class="cp-table-wrap"><table class="cp-table js-ley-sombra" data-source="leyenda" data-row-key="id"><thead><tr><th data-field="icono" class="cp-ico"></th><th data-field="nombre" class="cp-name">Tipo</th><th data-field="cuando">Por qué es sombra</th></tr></thead><tbody></tbody></table></div>
+      <h3>🟡 Por qué una REAL se queda sin dinero</h3>
+      <div class="cp-table-wrap"><table class="cp-table js-ley-motivo" data-source="leyenda" data-row-key="id"><thead><tr><th data-field="nombre" class="cp-name">Motivo</th><th data-field="cuando">Qué pasó</th></tr></thead><tbody></tbody></table></div>
+      <h3>Cómo leer el resto</h3>
+      <div class="cp-table-wrap"><table class="cp-table js-ley-lectura" data-source="leyenda" data-row-key="id"><thead><tr><th data-field="icono" class="cp-ico"></th><th data-field="nombre" class="cp-name">Qué</th><th data-field="cuando">Qué significa</th></tr></thead><tbody></tbody></table></div>
+    </details>
+  </section>
+  <section class="cp-top">
+    <div class="cp-card" id="valor">
+      <div class="cp-label">Valor total</div>
+      <div class="cp-big dash-skeleton" data-source="resumen" data-field="total" data-row="0">—</div>
+      <div class="cp-pnl-row">
+        <span>Ganado (vendido o cobrado)</span>
+        <span class="cp-pill is-flat"><span class="js-gain dash-skeleton" data-source="ganancia" data-field="ganancia_realizada" data-row="0">—</span></span>
+      </div>
+      <div class="cp-pnl-row">
+        <span>En posiciones abiertas (aún sin cobrar)</span>
+        <span class="cp-pill is-flat"><span class="js-pnl dash-skeleton" data-source="ganancia" data-field="beneficio" data-row="0">—</span></span>
+        <span class="cp-pill is-flat"><span class="js-pnl-pct dash-skeleton" data-source="ganancia" data-field="beneficio_pct" data-row="0">—</span></span>
+      </div>
+      <div class="cp-alloc" id="reparto" data-source="resumen" aria-label="Reparto entre invertido y sin invertir"></div>
+      <div class="cp-split">
+        <div class="inv">
+          <span class="cp-label">Invertido (valor actual)</span>
+          <span class="cp-mid dash-skeleton" data-source="resumen" data-field="valor_posiciones" data-row="0">—</span>
+          <span class="cp-sub">Te costó <span class="dash-skeleton" data-source="resumen" data-field="invertido" data-row="0">—</span></span>
+        </div>
+        <div class="cash">
+          <span class="cp-label">Sin invertir</span>
+          <span class="cp-mid dash-skeleton" data-source="resumen" data-field="efectivo" data-row="0">—</span>
+          <span class="cp-sub">pUSD libres para operar</span>
+        </div>
+      </div>
+    </div>
+    <div class="cp-card" id="evolucion">
+      <div class="cp-card-head">
+        <h2 class="cp-card-title">Ganado hasta ahora (vendido o cobrado)</h2>
+        <p class="cp-note js-hist-note">Solo lo ya vendido o cobrado: cambia cuando se cierra una posición. No cuenta las abiertas ni los depósitos o retiradas.</p>
+      </div>
+      <div class="cp-chart js-hist" data-source="historial"></div>
+    </div>
+  </section>
+  <section class="cp-card" id="frecuencia">
+    <div class="cp-card-head">
+      <h2 class="cp-card-title">REAL por día</h2>
+      <p class="cp-note js-dias-nota"></p>
+    </div>
+    <div class="cp-viz js-dias" data-source="senales"></div>
+  </section>
+  <section class="cp-card" id="resultado">
+    <div class="cp-card-head">
+      <h2 class="cp-card-title">Resultado de cada operación</h2>
+      <p class="cp-note">Por cada mercado, de la más antigua a la más reciente: cuándo entraste, si la compra y la venta las hizo el bot (automática) o tú (manual), a cuánto compraste, a cuánto vendiste (o cobraste) y cuánto ganaste o perdiste. Las que siguen abiertas salen como «Abierta»: lo que van ganando está arriba, en posiciones abiertas.</p>
+    </div>
+    <div class="cp-table-wrap">
+      <table class="cp-table js-res" data-source="resultado_mercado" data-row-key="mercado">
+        <thead>
+          <tr>
+            <th data-field="fecha_entrada">Fecha</th>
+            <th data-field="mercado">Mercado</th>
+            <th data-field="entrada">Entrada</th>
+            <th data-field="salida">Salida</th>
+            <th data-field="estado">Estado</th>
+            <th data-field="precio_compra" class="num">Compraste a</th>
+            <th data-field="precio_venta" class="num">Vendiste a</th>
+            <th data-field="pagado" class="num opt-col">Pagaste</th>
+            <th data-field="cobrado" class="num opt-col">Cobraste</th>
+            <th data-field="resultado" class="num">Resultado</th>
+            <th data-field="resultado_pct" class="num">%</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+  <section class="cp-card" id="ejecuciones">
+    <div class="cp-card-head">
+      <h2 class="cp-card-title">Cómo compró y vendió el bot</h2>
+      <p class="cp-note">«Quería meter» es lo que tocaba según tu cartera y «Entró», lo que se compró de verdad: si no había más vendedores a buen precio, el resto se queda en efectivo. En las ventas, «Entró» es lo cobrado y el % son las acciones vendidas. «Precio Python» es el precio del bot de Python y «Tu precio», el que conseguiste: si coinciden, no pagaste nada de más.</p>
+    </div>
+    <div class="cp-table-wrap">
+      <table class="cp-table js-exe" data-source="ejecuciones" data-row-key="id">
+        <thead>
+          <tr>
+            <th data-field="fecha">Fecha</th>
+            <th data-field="tipo">Tipo</th>
+            <th data-field="mercado">Mercado</th>
+            <th data-field="presupuesto" class="num">Quería meter</th>
+            <th data-field="importe" class="num">Entró</th>
+            <th data-field="completado_pct" class="num">%</th>
+            <th data-field="precio_objetivo" class="num">Precio Python</th>
+            <th data-field="precio_medio" class="num">Tu precio</th>
+            <th data-field="slippage_pct" class="num opt-col">Diferencia</th>
+            <th data-field="estado" class="opt-col">Estado</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+  <section class="cp-card" id="operaciones">
+    <div class="cp-card-head">
+      <h2 class="cp-card-title">Últimas operaciones</h2>
+      <p class="cp-note">Compras, ventas y cobros, de la más reciente a la más antigua.</p>
+    </div>
+    <div class="cp-table-wrap">
+      <table class="cp-table js-ops" data-source="operaciones" data-row-key="id">
+        <thead>
+          <tr>
+            <th data-field="fecha">Fecha</th>
+            <th data-field="tipo">Tipo</th>
+            <th data-field="mercado">Mercado</th>
+            <th data-field="opcion" class="opt-col">Opción</th>
+            <th data-field="acciones" class="num opt-col">Acciones</th>
+            <th data-field="precio" class="num">Precio</th>
+            <th data-field="importe" class="num">Importe</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+  </div>
+  <div class="cp-tab" id="optimizacion" role="tabpanel" aria-labelledby="tab-optimizacion" hidden>
+    <h2 class="cp-h2" id="portada">Portada</h2>
+    <section class="cp-k3" id="tres-cifras" aria-label="Tres cifras del periodo">
+      <div>
+        <span class="cp-label js-p-reales-t">REAL con dinero al día</span>
+        <span class="cp-big dash-skeleton js-p-reales" data-source="portada" data-field="reales_texto" data-row="0">—</span>
+        <span class="cp-sub js-p-reales-s" data-source="portada" data-field="reales_nota" data-row="0"></span>
+      </div>
+      <div>
+        <span class="cp-label">Ganan, de las resueltas</span>
+        <span class="cp-big dash-skeleton js-p-ganan" data-source="portada" data-field="ganan_texto" data-row="0">—</span>
+        <span class="cp-sub js-p-ganan-s" data-source="portada" data-field="ganan_nota" data-row="0"></span>
+      </div>
+      <div>
+        <span class="cp-label js-p-usd-t">Ganado al día</span>
+        <span class="cp-big dash-skeleton js-p-usd" data-source="portada" data-field="resultado_texto" data-row="0">—</span>
+        <span class="cp-sub js-p-usd-s" data-source="portada" data-field="resultado_nota" data-row="0"></span>
+      </div>
+    </section>
+    <p class="cp-note js-p-capital" data-source="portada" data-field="capital_nota" data-row="0"></p>
+    <section class="cp-card" id="curva-epocas">
+      <div class="cp-card-head">
+        <h2 class="cp-card-title">¿Qué cambio de reglas movió el resultado?</h2>
+        <p class="cp-note js-curva-nota"></p>
+      </div>
+      <div class="cp-viz js-curva" data-source="historial epocas senales"></div>
+    </section>
+    <section class="cp-card" id="suerte">
+      <div class="cp-card-head">
+        <h2 class="cp-card-title">¿Cuánto del resultado es suerte?</h2>
+        <p class="cp-ans js-suerte-frase" data-source="senales"></p>
+        <p class="cp-note js-suerte-nota"></p>
+      </div>
+      <div class="cp-viz js-suerte" data-source="senales"></div>
+    </section>
+    <section class="cp-card" id="embudo">
+      <div class="cp-card-head">
+        <h2 class="cp-card-title">¿Dónde se pierden las oportunidades?</h2>
+        <p class="cp-ans js-embudo-frase" data-source="embudo senales"></p>
+        <p class="cp-note">Cada barra es el 100 % de lo que entra en esa etapa: en azul, lo que pasa; en gris, lo que se queda, por motivo. Toca un motivo para ver qué hay dentro. Es igual en papel y en dinero.</p>
+      </div>
+      <div class="cp-viz js-embudo" data-source="embudo senales"></div>
+      <div class="cp-det js-embudo-det" data-source="senales" hidden></div>
+    </section>
+    <section class="cp-card" id="real-por-dia">
+      <div class="cp-card-head">
+        <h2 class="cp-card-title">¿Cuántas REAL al día llevan dinero y ganan?</h2>
+        <p class="cp-ans js-dias-frase" data-source="senales"></p>
+        <p class="cp-note js-dias-nota"></p>
+      </div>
+      <div class="cp-viz js-dias" data-source="senales"></div>
+    </section>
+    <section class="cp-card" id="recorrido">
+      <div class="cp-card-head">
+        <h2 class="cp-card-title">¿Dónde se queda cada oportunidad?</h2>
+        <p class="cp-ans js-recorrido-frase" data-source="senales"></p>
+        <p class="cp-note">Cada punto es una positiva de Opus, y siempre el mismo punto: cambia de vista y mira adónde va. Lleno, con dinero (verde gana, rojo pierde, azul abierta); gris, REAL sin dinero; hueco, sombra, en verde o rojo según lo que habría pasado y en gris si no se sabe. Toca un punto para ver su historia. Es igual en papel y en dinero.</p>
+      </div>
+      <div class="cp-viz js-recorrido" data-source="senales"></div>
+      <div class="cp-det js-recorrido-det" data-source="senales" hidden></div>
+    </section>
+    <h2 class="cp-h2" id="ejecucion">Cómo se ejecuta</h2>
+  <section class="cp-card" id="capacidad">
+    <div class="cp-card-head">
+      <h2 class="cp-card-title">¿Cabe más dinero?</h2>
+      <p class="cp-note">Cuánto entra de lo que quiere el bot, cuánto se queda parado y cómo va la liquidez de Polymarket International (donde operas). Si lo que entra en las últimas 8 REAL baja del 60 % (la línea), salta el aviso 📦: a partir de ahí, más dinero ya casi no añade ganancia.</p>
+    </div>
+    <div class="cp-kpis">
+      <div><span class="cp-label">Entra (últimas 8 REAL)</span><span class="cp-mid dash-skeleton" data-source="capacidad" data-field="entra_8" data-row="0">—</span><span class="cp-sub dash-skeleton" data-source="capacidad" data-field="reales" data-row="0">—</span></div>
+      <div><span class="cp-label">Parado ahora</span><span class="cp-mid dash-skeleton" data-source="capacidad" data-field="parado" data-row="0">—</span><span class="cp-sub dash-skeleton" data-source="capacidad" data-field="parado_pct" data-row="0">—</span></div>
+      <div><span class="cp-label">Dinero en Polymarket Intl.</span><span class="cp-mid dash-skeleton" data-source="capacidad" data-field="tvl" data-row="0">—</span><span class="cp-sub dash-skeleton" data-source="capacidad" data-field="tvl_30d" data-row="0">—</span></div>
+      <div><span class="cp-label">Volumen 30 días</span><span class="cp-mid dash-skeleton" data-source="capacidad" data-field="volumen_30d" data-row="0">—</span><span class="cp-sub">en Polymarket International</span></div>
+    </div>
+    <div class="cp-trio">
+      <div>
+        <span class="cp-label">Entra de lo que quiere, por REAL</span>
+        <div class="cp-chart js-fill" data-source="llenado"></div>
+      </div>
+      <div>
+        <span class="cp-label">Dinero parado (sin invertir)</span>
+        <div class="cp-chart js-idle" data-source="parado"></div>
+      </div>
+    </div>
+  </section>
+  <section class="cp-card" id="liquidez">
+    <div class="cp-card-head">
+      <h2 class="cp-card-title js-tvl-title">Dinero depositado en Polymarket International</h2>
+      <p class="cp-note js-tvl-note">Lo que hay depositado cada día en Polymarket International, según DefiLlama. Elige el rango con los botones, con las fechas o arrastrando sobre la barra de abajo: la escala y las cifras se ajustan al rango.</p>
+    </div>
+    <div class="cp-range" role="group" aria-label="Qué ver">
+      <label class="cp-dates">Mercado <select class="js-tvl-market" aria-label="Mercado"><option value="">Todo Polymarket International</option></select></label>
+      <div class="cp-seg js-tvl-metrics" style="display: none">
+        <button type="button" data-metric="liquidez">Liquidez</button>
+        <button type="button" data-metric="volumen_24h">Volumen 24 h</button>
+        <button type="button" data-metric="interes_abierto">Interés abierto</button>
+        <button type="button" data-metric="capitalizacion">Capitalización</button>
+      </div>
+    </div>
+    <div class="cp-range" role="group" aria-label="Rango de fechas">
+      <div class="cp-seg js-tvl-presets">
+        <button type="button" data-months="1">1 mes</button>
+        <button type="button" data-months="3">3 meses</button>
+        <button type="button" data-months="6">6 meses</button>
+        <button type="button" data-months="12">1 año</button>
+        <button type="button" data-months="0">Todo</button>
+      </div>
+      <label class="cp-dates">Desde <input type="date" class="js-tvl-from" aria-label="Desde"></label>
+      <label class="cp-dates">hasta <input type="date" class="js-tvl-to" aria-label="Hasta"></label>
+    </div>
+    <div class="cp-chart cp-chart-lg js-tvl" data-source="liquidez mercados"></div>
+  </section>
+  </div>
+  <footer class="cp-foot">
+    <span>Actualizado: <span data-source="resumen" data-field="actualizado" data-row="0">—</span>.</span>
+  </footer>
+  <div id="tip" role="status" hidden></div>
+</div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js" integrity="sha512-M7nHCiNUOwFt6Us3r8alutZLm9qMt4s9951uo8jqO4UwJ1hziseL6O3ndFyigx6+LREfZqnhHxYjKRJ8ZQ69DQ==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<script src="runtime.js"></script>
+<script type="module" src="puerta.js"></script>
+</body>
+</html>

@@ -1,0 +1,36 @@
+:root {
+  color-scheme: light;
+  --color-fg: #1f1e1d; --color-fg-muted: #6b6963; --color-bg: #faf9f5; --color-panel: #fff; --color-border-line: #e6e4dc;
+  --color-ok: #2f7d4f; --color-warn: #a86400; --color-bad: #b3372f; --c1: #2f6fd0; --c2: #c2703d; --c3: #7a5bb0;
+  --cds-chart-grid: #eeece5; --cds-chart-axis: #bbb8ae; --cds-chart-muted: #bbb8ae; --cds-surface-popover: #fff; --cds-border: #dddad0; --cds-shadow-popover: 0 2px 8px #0002; --cds-text-secondary: #55534d;
+  --cds-font-size-caption: .75rem; --cds-font-size-body: .875rem; --cds-font-size-heading: .9375rem; --cds-font-size-title: 1.375rem; --cds-font-weight-medium: 500;
+  --cds-gap-xs: .25rem; --cds-gap-sm: .5rem; --cds-gap-md: 1rem; --cds-gap-lg: 1.25rem; --cds-gap-xl: 1.5rem;
+  --cds-pad-xs: .375rem; --cds-pad-sm: .5rem; --cds-pad-md: .75rem; --cds-pad-lg: 1rem; --cds-radius: .5rem; --cds-dur-slow: .5s; --cds-ease-out: cubic-bezier(.2,.7,.3,1);
+  --font-anthropic-sans: system-ui, -apple-system, "Segoe UI", sans-serif; --font-anthropic-serif: ui-serif, Cambria, "Noto Serif", serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root { color-scheme: dark;
+    --color-fg: #ececea; --color-fg-muted: #a3a19a; --color-bg: #1c1b1a; --color-panel: #262523; --color-border-line: #3b3a37;
+    --color-ok: #62b585; --color-warn: #d9a04a; --color-bad: #e07a70; --c1: #6ea2f0; --c2: #d98c5a; --c3: #a98be0;
+    --cds-chart-grid: #343330; --cds-chart-axis: #66645d; --cds-chart-muted: #66645d; --cds-surface-popover: #303030; --cds-border: #444; --cds-text-secondary: #bbb8b0; }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; padding: 16px clamp(16px, 3vw, 32px) 40px; background: var(--color-bg); color: var(--color-fg); font: 14px/1.5 var(--font-anthropic-sans); }
+button { font: inherit; color: inherit; }
+a { color: inherit; }
+.dash-skeleton { opacity: .4; }
+.barra { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin: 0 auto 16px; max-width: 120rem; font-size: .75rem; color: var(--color-fg-muted); }
+.estado::before, .aviso::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; background: var(--color-warn); }
+.estado.vivo::before, .aviso.ok::before { background: var(--color-ok); }
+.estado.parado { color: var(--color-fg); }
+.aviso.mal { color: var(--color-bad); }
+.aviso.mal::before { background: var(--color-bad); }
+#avisos { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+#salir { margin-left: auto; padding: 4px 0; border: 0; background: none; color: var(--color-fg-muted); text-decoration: underline; cursor: pointer; }
+#puerta { min-height: 80vh; display: grid; place-content: center; justify-items: center; gap: 16px; text-align: center; }
+#puerta h1 { margin: 0; font: 400 1.75rem/1.2 var(--font-anthropic-serif); }
+#puerta p { margin: 0; max-width: 34ch; color: var(--color-fg-muted); }
+#entrar { padding: 10px 20px; border: 0; border-radius: 8px; background: var(--color-fg); color: var(--color-panel); font-weight: 500; cursor: pointer; }
+#entrar:disabled { opacity: .5; }
+#entrar:focus-visible, #salir:focus-visible { outline: 2px solid var(--c1); outline-offset: 2px; }
