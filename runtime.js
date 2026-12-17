@@ -95,7 +95,7 @@
     $('pulso').lastElementChild.textContent = `hace ${s} s`;
   }
   setInterval(pintarEstado, 15e3); setInterval(pintarPulso, 1000);
-  const VERSION = '891a59091f', lee = (k) => { try { return sessionStorage.getItem(k); } catch { return null; } }, guarda = (k, v) => { try { sessionStorage.setItem(k, v); } catch {  } };
+  const VERSION = '515f893a37', lee = (k) => { try { return sessionStorage.getItem(k); } catch { return null; } }, guarda = (k, v) => { try { sessionStorage.setItem(k, v); } catch {  } };
   let mirando = false;
   async function mirarVersion() {
     if (mirando || VERSION.startsWith('__')) return;
@@ -138,7 +138,7 @@
       await abrir();
       for (const n of DATOS) if (n in AL_VERLO) alLlegar(AL_VERLO[n], () => escucha(n)); else escucha(n);
       oir('vivo', (v) => { vivo = v; mezcla(); pintarEstado(); pintarPulso(); }, () => { vivo = null; mezcla(); });
-      oir('pulso', (v) => { if (!v) return; oidoEn = oidoEn ? Date.now() : Math.min(Date.now(), v); pintarPulso(); }, () => {});
+      oir('pulso', (v) => { if (!v || Date.now() - v > 90e3) return; oidoEn = oidoEn ? Date.now() : Math.min(Date.now(), v); pintarPulso(); }, () => {});
     },
   };
 })();
