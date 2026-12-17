@@ -73,11 +73,11 @@
       return s;
     }));
   }
-  let latido = 0, conectado = false, demo = false;
+  let latido = 0, conectado = false;
   function pintarEstado() {
-    const s = (Date.now() - latido) / 1000, vivo = demo || (conectado && latido && s < 180);
+    const s = (Date.now() - latido) / 1000, vivo = conectado && latido && s < 180;
     $('estado').className = 'estado ' + (vivo ? 'vivo' : 'parado');
-    $('estado').textContent = demo ? 'Datos inventados' : !conectado ? 'Sin conexión: lo que ves es lo último que llegó' : !latido ? 'Esperando datos' : vivo ? 'En vivo'
+    $('estado').textContent = !conectado ? 'Sin conexión: lo que ves es lo último que llegó' : !latido ? 'Esperando datos' : vivo ? 'En vivo'
       : `Sin datos nuevos desde hace ${s < 5400 ? Math.round(s / 60) + ' min' : Math.round(s / 3600) + ' h'}`;
   }
   setInterval(pintarEstado, 15e3);
@@ -86,28 +86,6 @@
     return new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).json();
   }
   window.panel = {
-    async demo() {
-      demo = true;
-      const r = await fetch('demo/datos.json');
-      if (!r.ok) throw new Error('demo ' + r.status);
-      const d = await r.json();
-      await abrir();
-      for (const n of DATOS) if (n in AL_VERLO) alLlegar(AL_VERLO[n], () => pon(n, d[n])); else pon(n, d[n]);
-      avisos(d.avisos);
-      pintarEstado();
-      setInterval(() => {
-        if (document.hidden || !d.posiciones.length) return;
-        const i = Math.floor(Math.random() * d.posiciones.length), p = { ...d.posiciones[i] };
-        p.precio_actual = Math.min(0.99, Math.max(0.01, +(p.precio_actual + (Math.random() - 0.5) * 0.02).toFixed(3)));
-        p.valor = p.acciones * p.precio_actual; p.beneficio = p.valor - p.invertido; p.beneficio_pct = p.beneficio / p.invertido;
-        d.posiciones = d.posiciones.map((x, j) => (j === i ? p : x));
-        const suma = (k) => d.posiciones.reduce((a, x) => a + x[k], 0), r0 = { ...d.resumen[0] };
-        r0.valor_posiciones = suma('valor'); r0.beneficio = r0.ganancia_abierta = suma('beneficio'); r0.beneficio_pct = r0.beneficio / r0.invertido;
-        r0.total = r0.efectivo + r0.valor_posiciones; r0.ganancia_total = r0.ganancia_realizada + r0.ganancia_abierta; r0.ganancia_total_pct = r0.ganancia_total / (r0.coste_cerradas + r0.invertido);
-        d.resumen = [r0];
-        pon('posiciones', d.posiciones); pon('resumen', d.resumen);
-      }, 4000);
-    },
     async real(api, db, sinPermiso) {
       const oir = (ruta, fn, mal) => api.onValue(api.ref(db, ruta), (s) => fn(s.val()), mal);
       const escucha = (n) => {
