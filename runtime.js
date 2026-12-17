@@ -1,6 +1,6 @@
 'use strict';
 (() => {
-  const INICIO = { epoca: '', periodo: 'todo', modo: 'dinero' };
+  const INICIO = { epoca: '', periodo: '730', modo: 'dinero' };
   const fuentes = new Map(), calculos = new Map(), efectos = [];
   let params = { ...INICIO }, revParams = 0, anota = null, pendiente = false;
   const fuente = (id) => { if (!fuentes.has(id)) fuentes.set(id, { rev: 0, out: { status: 'loading', data: [] } }); return fuentes.get(id); };
@@ -49,21 +49,21 @@
   const pon = (id, data) => { const f = fuente(id); if (f.out.status === 'ok' && JSON.stringify(f.out.data) === JSON.stringify(data)) return; f.rev++; f.out = { status: 'ok', data }; avisar(); };
   const falla = (id) => { const f = fuente(id); f.rev++; f.out = { status: 'error', data: null }; avisar(); };
   const recibido = {};
-  let vivo = null;
+  let vivo = null, oidoEn = 0;
   function llega(id, data) { recibido[id] = data; if (id === 'posiciones' || id === 'resumen') mezcla(); else pon(id, data); }
   function mezcla() {
     const { posiciones, resumen } = recibido;
     if (!posiciones || !resumen?.length) return;
-    const v = window.cuentas.ponerPrecios(posiciones, resumen, (p) => { const n = vivo?.[window.cuentas.corto(p.id)]; return typeof n === 'number' ? { precio: n } : null; });
-    pon('posiciones', v.posiciones); pon('resumen', v.resumen);
+    const v = window.cuentas.ponerPrecios(posiciones, resumen, (p) => { const n = [].concat(vivo?.[window.cuentas.corto(p.id)] ?? [])[0]; return typeof n === 'number' ? { precio: n } : null; });
+    pon('posiciones', v.posiciones.map((p) => { const n = vivo?.[window.cuentas.corto(p.id)]; return { ...p, cambio_hora: Array.isArray(n) && n[1] > 0 ? n[1] : null }; })); pon('resumen', v.resumen);
   }
   let abierto = null;
   function abrir() {
     if (!abierto) abierto = new Promise((ok, mal) => {
       $('puerta').hidden = true; $('panel').hidden = false;
       const s = document.createElement('script');
-      s.src = 'app.js'; s.onerror = mal;
-      s.onload = () => { ok(); setTimeout(() => { if (location.hash) $(decodeURIComponent(location.hash.slice(1)))?.scrollIntoView(); }, 600); };
+      s.src = 'app.js?v=' + VERSION; s.onerror = mal;
+      s.onload = () => { ok(); const y = Number(lee('altura')); guarda('altura', ''); setTimeout(() => { if (y) scrollTo(0, y); else if (location.hash) $(decodeURIComponent(location.hash.slice(1)))?.scrollIntoView(); }, 900); };
       document.body.append(s);
     });
     return abierto;
@@ -89,7 +89,33 @@
     $('estado').textContent = !conectado ? 'Sin conexión: lo que ves es lo último que llegó' : !latido ? 'Esperando datos' : bien ? (vivo ? 'En vivo' : 'En vivo · precios cada minuto')
       : `Sin datos nuevos desde hace ${s < 5400 ? Math.round(s / 60) + ' min' : Math.round(s / 3600) + ' h'}`;
   }
-  setInterval(pintarEstado, 15e3);
+  function pintarPulso() {
+    const s = Math.floor((Date.now() - oidoEn) / 1000);
+    $('pulso').hidden = !(vivo && conectado && oidoEn && s < 45);
+    $('pulso').lastElementChild.textContent = `hace ${s} s`;
+  }
+  setInterval(pintarEstado, 15e3); setInterval(pintarPulso, 1000);
+  const VERSION = '891a59091f', lee = (k) => { try { return sessionStorage.getItem(k); } catch { return null; } }, guarda = (k, v) => { try { sessionStorage.setItem(k, v); } catch {  } };
+  let mirando = false;
+  async function mirarVersion() {
+    if (mirando || VERSION.startsWith('__')) return;
+    mirando = true;
+    try {
+      const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }), v = r.ok ? (await r.json()).v : null;
+      const [ya, cuando] = (lee('version') ?? '').split(' ');
+      if (v && v !== VERSION && !(ya === v && Date.now() - cuando < 10 * 60e3)) {
+        guarda('version', `${v} ${Date.now()}`); guarda('altura', String(Math.round(scrollY)));
+        location.replace(location.pathname + '?v=' + encodeURIComponent(v) + location.hash);
+      }
+    } catch {  } finally { mirando = false; }
+  }
+  setInterval(mirarVersion, 60e3);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') mirarVersion(); });
+  for (const e of ['focus', 'online', 'pageshow']) addEventListener(e, mirarVersion);
+  const tema = () => document.documentElement.dataset.tema === 'oscuro';
+  const rotulo = () => { $('tema').title = tema() ? 'Ponerlo claro' : 'Ponerlo oscuro'; $('tema').setAttribute('aria-label', $('tema').title); };
+  $('tema').addEventListener('click', () => { const o = !tema(); document.documentElement.dataset.tema = o ? 'oscuro' : 'claro'; try { localStorage.setItem('tema', o ? 'oscuro' : 'claro'); } catch {  } rotulo(); });
+  rotulo();
   async function abrirPaquete(z) {
     const b = Uint8Array.from(atob(z), (c) => c.charCodeAt(0));
     return new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).json();
@@ -111,7 +137,8 @@
       });
       await abrir();
       for (const n of DATOS) if (n in AL_VERLO) alLlegar(AL_VERLO[n], () => escucha(n)); else escucha(n);
-      oir('vivo', (v) => { vivo = v; mezcla(); pintarEstado(); }, () => { vivo = null; mezcla(); });
+      oir('vivo', (v) => { vivo = v; mezcla(); pintarEstado(); pintarPulso(); }, () => { vivo = null; mezcla(); });
+      oir('pulso', (v) => { if (!v) return; oidoEn = oidoEn ? Date.now() : Math.min(Date.now(), v); pintarPulso(); }, () => {});
     },
   };
 })();

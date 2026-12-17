@@ -89,12 +89,14 @@
     node.addEventListener('click', fn);
     node.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fn(); } });
   }
+  const NOMBRE = { 182: '6 meses', 365: '1 año', 730: '2 años' }, PRIMER_DIA = Date.parse('2026-09-24');
   function corte(params, epocas, resumen) {
     const ahora = Date.parse(resumen?.[0]?.actualizado) || Date.now();
     const ep = params?.epoca ? (epocas ?? []).find((e) => e.id === params.epoca) : null;
     if (ep) return { desde: Date.parse(ep.fecha), ahora, epoca: ep, texto: 'desde ese cambio' };
     const dias = Number(params?.periodo) || 0;
-    if (dias) return { desde: Math.floor((ahora - dias * 864e5) / 36e5) * 36e5, ahora, epoca: null, dias, texto: `en los últimos ${dias} días` };
+    const nombre = NOMBRE[dias] ?? `${dias} días`, desde = Math.floor((ahora - dias * 864e5) / 36e5) * 36e5;
+    if (dias && desde > PRIMER_DIA) return { desde, ahora, epoca: null, dias, nombre, texto: `en ${dias < 60 ? 'los últimos ' : ''}${nombre}` };
     return { desde: 0, ahora, epoca: null, texto: 'desde el principio' };
   }
   dash.calc('reloj', { inputs: ['resumen'], title: 'Hora de los datos', description: 'Cuándo se actualizaron los datos, de donde cuentan los periodos, y lo ganado en cerradas.', fn: (resumen) => [{ actualizado: resumen[0]?.actualizado ?? null, ganancia_realizada: resumen[0]?.ganancia_realizada ?? null }] });
@@ -109,11 +111,36 @@
   }
   const draws = [];
   const on = (fn) => { draws.push(fn); dash.onData(fn); };
-  window.cp = { fmtUsd, fmtSignedUsd, fmtPct, fmtPrice, fmtShares, fmtWhen, tone, failedLine, emptyLine, int, dec, usd, pct, share, day, lin, linePath, mean, median, bootInterval, resumenPct, S, svgFor, showTip, hideTip, tip, pick, corte, corteAhora, desdeCorte, modo, estado, on,
+  const abiertasDelTodo = new Set();
+  function filas(body, rows, cuantas = 10) {
+    const tabla = body.closest('table'), caja = tabla.closest('.cp-table-wrap'), clave = tabla.dataset.source;
+    let b = caja.nextElementSibling?.classList.contains('js-resto') ? caja.nextElementSibling : null;
+    if (!b) {
+      b = document.createElement('button'); b.type = 'button'; b.className = 'cp-mas js-resto';
+      b.addEventListener('click', () => { if (!abiertasDelTodo.delete(clave)) abiertasDelTodo.add(clave); b.pinta(); });
+      caja.after(b);
+    }
+    b.pinta = () => {
+      const todo = abiertasDelTodo.has(clave);
+      body.replaceChildren(...(todo ? rows : rows.slice(0, cuantas)));
+      b.hidden = rows.length <= cuantas; b.textContent = todo ? 'Ver menos' : `Ver las ${rows.length}`;
+    };
+    b.pinta();
+  }
+  function celda(texto, debajo, cls) {
+    const c = document.createElement('td');
+    if (cls) c.className = cls;
+    c.append(texto);
+    if (debajo) c.append(Object.assign(document.createElement('small'), { textContent: debajo }));
+    return c;
+  }
+  const hace = (t) => { const s = Math.max(0, (Date.now() - t) / 1000); return s < 5 ? 'ahora mismo' : s < 60 ? `hace ${Math.floor(s)} s` : s < 3600 ? `hace ${Math.floor(s / 60)} min` : s < 86400 ? `hace ${Math.floor(s / 3600)} h` : `hace ${Math.floor(s / 86400)} d`; };
+  window.cp = { filas, celda, hace, fmtUsd, fmtSignedUsd, fmtPct, fmtPrice, fmtShares, fmtWhen, tone, failedLine, emptyLine, int, dec, usd, pct, share, day, lin, linePath, mean, median, bootInterval, resumenPct, S, svgFor, showTip, hideTip, tip, pick, corte, corteAhora, desdeCorte, modo, estado, on,
     sort: { key: 'entrada', dir: -1 } };
   root.style.setProperty('--cp-inv', dash.colors[0]);
   const TABS = ['resultados', 'optimizacion'];
   function abrir(id) {
+    root.querySelector('.js-modo').hidden = id !== 'optimizacion';
     TABS.forEach((t) => {
       document.getElementById(t).hidden = t !== id;
       const b = document.getElementById('tab-' + t);
@@ -141,21 +168,16 @@
   });
   addEventListener('hashchange', abrirPorDireccion);
   if (location.hash) setTimeout(abrirPorDireccion, 0);
-  root.querySelector('.js-periodo').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) dash.setParams({ periodo: b.dataset.v }); });
+  root.querySelector('.js-periodo').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) dash.setParams({ epoca: '', periodo: b.dataset.v }); });
   root.querySelector('.js-modo').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) dash.setParams({ modo: b.dataset.v }); });
   root.querySelector('.js-corte-quitar').addEventListener('click', () => dash.setParams({ epoca: '' }));
   dash.onData(() => {
-    const c = corteAhora(), m = modo(), p = String(dash.params().periodo || 'todo');
-    root.querySelectorAll('.js-periodo button').forEach((b) => { b.disabled = Boolean(c.epoca); b.setAttribute('aria-pressed', String(!c.epoca && b.dataset.v === p)); });
+    const c = corteAhora(), m = modo(), p = String(dash.params().periodo);
+    root.querySelectorAll('.js-periodo button').forEach((b) => b.setAttribute('aria-pressed', String(!c.epoca && b.dataset.v === p)));
     root.querySelectorAll('.js-modo button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === m)));
-    root.querySelector('.js-corte').hidden = !c.epoca && !c.dias;
-    root.querySelector('.js-corte-quitar').hidden = !c.epoca;
-    root.querySelector('.js-corte-texto').textContent = c.epoca ? `Desde el cambio ${c.epoca.numero} · ${day(c.epoca.fecha)} · ${c.epoca.texto}` : c.dias ? `Últimos ${c.dias} días` : '';
-    root.querySelector('.js-ctl-nota').textContent = c.epoca
-      ? `${c.epoca.detalle}. Cuenta solo lo que entró desde entonces.`
-      : c.dias ? 'Cuenta solo lo que entró en esos días.' : 'Toca un número de la curva para contar solo desde ese cambio de reglas.';
+    root.querySelector('.js-corte').hidden = !c.epoca;
+    root.querySelector('.js-corte-texto').textContent = c.epoca ? `Desde el cambio ${c.epoca.numero} · ${day(c.epoca.fecha)} · ${c.epoca.texto}` : '';
   });
-  let allocAnimated = false;
   dash.onData(() => {
     const r = dash.data('resumen');
     const row = r.status === 'ok' ? r.data[0] : null;
@@ -165,23 +187,13 @@
       const f = el.dataset.field;
       const v = row[f];
       el.textContent =
-        f.startsWith('slippage') ? (v == null ? '—' : fmtPct(v))
-        : f.endsWith('_pct') ? fmtPct(v)
+        f.endsWith('_pct') ? fmtPct(v)
         : f === 'beneficio' || f.startsWith('ganancia') ? fmtSignedUsd(v)
         : f === 'posiciones' ? String(v)
         : f === 'actualizado' ? fmtWhen(v)
         : fmtUsd(v);
-      if (f.startsWith('slippage')) {
-        el.classList.remove('up', 'down');
-        if (v != null && Math.abs(v) >= 0.0005) el.classList.add(v > 0 ? 'down' : 'up');
-      }
+      if (el.classList.contains('js-tone')) { el.classList.remove('up', 'down'); if (tone(v) !== 'flat') el.classList.add(tone(v)); }
     });
-    const alloc = document.getElementById('reparto');
-    if (!row || !(row.total > 0)) { alloc.replaceChildren(); return; }
-    if (!alloc.children.length) alloc.replaceChildren(...['seg-inv', 'seg-cash'].map((c) => { const t = document.createElement('span'); t.className = c; return t; }));
-    alloc.children[0].style.width = (row.valor_posiciones / row.total) * 100 + '%';
-    alloc.children[1].style.width = (row.efectivo / row.total) * 100 + '%';
-    if (!allocAnimated) { alloc.classList.add('grow'); allocAnimated = true; }
   });
   dash.calc('resultado_mercado', {
     inputs: ['operaciones', 'posiciones', 'resumen'],
@@ -247,109 +259,85 @@
       return [{ ...n, ganancia_realizada: realizada, ganancia_realizada_pct: coste > 0.5 ? realizada / coste : null, ganancia_abierta: abierta, beneficio: abierta, beneficio_pct: invertido ? abierta / invertido : null, ganancia_total: total, ganancia_total_pct: pagado ? total / pagado : null }];
     },
   });
-  dash.onData(() => {
-    const g = dash.data('ganancia');
-    const row = g.status === 'ok' ? g.data[0] : null;
-    document.querySelectorAll('[data-source="ganancia"][data-field]').forEach((el) => {
-      el.classList.toggle('dash-skeleton', g.status === 'loading');
-      const f = el.dataset.field, v = row ? row[f] : null;
-      el.textContent = v == null ? '—' : f.endsWith('_pct') ? fmtPct(v) : /^(cerradas|ganadas|perdidas)$/.test(f) ? String(v) : fmtSignedUsd(v);
-      if (el.classList.contains('js-tone')) { el.classList.remove('up', 'down'); if (v != null && tone(v) !== 'flat') el.classList.add(tone(v)); }
-      const pill = el.parentElement;
-      if (pill.classList.contains('cp-pill')) { pill.classList.remove('is-up', 'is-down', 'is-flat'); pill.classList.add('is-' + (v == null ? 'flat' : tone(v))); }
-    });
-  });
 })();
 (() => {
 
-  const { fmtSignedUsd: fmtUsd, failedLine } = window.cp;
-  window.cp.on(() => {
-    const box = document.querySelector('.js-hist');
-    const note = document.querySelector('.js-hist-note');
-    const h = dash.data('historial');
-    if (h.status === 'error') { failedLine(box); return; }
-    if (h.status !== 'ok') { box.replaceChildren(); box.classList.add('dash-skeleton'); return; }
-    box.classList.remove('dash-skeleton');
-    const pts = h.data
-      .map((d) => ({ at: new Date(d.fecha), total: Number(d.realizada) }))
-      .filter((d) => !Number.isNaN(d.at.getTime()) && Number.isFinite(d.total) && d.at >= window.cp.corteAhora().desde)
-      .sort((a, b) => a.at - b.at);
-    const width = Math.max(260, box.clientWidth);
-    const height = 220;
-    const svg = d3.create('svg').attr('width', '100%').attr('viewBox', `0 0 ${width} ${height}`).attr('role', 'img')
-      .attr('aria-label', 'Ganado vendido o cobrado a lo largo del tiempo');
-    const color = dash.colors[0];
-    note.textContent = pts.length < 2
-      ? 'Solo lo ya vendido o cobrado: la línea se irá dibujando con las próximas horas.'
-      : 'Solo lo ya vendido o cobrado: cambia cuando se cierra una posición. No cuenta las abiertas ni los depósitos o retiradas.';
-    if (!pts.length) { box.replaceChildren(); return; }
-    const lo = Math.min(0, d3.min(pts, (d) => d.total)), hi = Math.max(0, d3.max(pts, (d) => d.total));
-    const pad = Math.max((hi - lo) * 0.15, 0.5);
-    const y = d3.scaleLinear([lo - pad, hi + pad], [height - 26, 12]).nice();
-    box.replaceChildren(svg.node());
-    const measure = (text, size) => {
-      const node = svg.append('text').attr('font-size', size).text(text).node();
-      const w = node.getComputedTextLength();
-      node.remove();
-      return w;
+  const { S, svgFor, lin, linePath, showTip, hideTip, fmtSignedUsd, usd, day, share, tone, corteAhora, on, failedLine, emptyLine } = window.cp;
+  const MES = (t) => new Date(t).toLocaleDateString('es-ES', { month: 'short', year: '2-digit' });
+  function alturas(lo, hi) {
+    const bruto = (hi - lo) / 5, p = 10 ** Math.floor(Math.log10(bruto)), paso = [1, 2, 2.5, 5, 10].map((k) => k * p).find((k) => k >= bruto), out = [];
+    for (let v = Math.ceil(lo / paso) * paso; v <= hi; v += paso) out.push(Math.round(v * 100) / 100 || 0);
+    return out;
+  }
+  function fechas(t0, t1, caben) {
+    const dias = Math.max(1, Math.ceil((t1 - t0) / 864e5 / caben)), d = new Date(t0), out = [];
+    d.setHours(24, 0, 0, 0);
+    for (; d.getTime() < t1; d.setDate(d.getDate() + dias)) out.push(d.getTime());
+    return out;
+  }
+  function dibuja(el, pts, sube) {
+    const h = el.clientWidth < 560 ? 220 : 300, { s, w } = svgFor(el, h, 'Total ganado con el tiempo, en dólares');
+    const t0 = pts[0].t, t1 = pts[pts.length - 1].t, vs = pts.map((p) => p.v), a = Math.min(...vs), b = Math.max(...vs), aire = Math.max((b - a) * 0.12, 2);
+    const X = lin(t0, t1, 0, w - 8), pie = h - 24, lo = a - aire, hi = b + aire, Y = lin(lo, hi, pie, 14), color = sube ? 'var(--up)' : 'var(--down)';
+    const g = S('linearGradient', { id: 'cp-luz', x1: 0, x2: 0, y1: 0, y2: 1 }, S('defs', {}, s));
+    for (const [o, n] of [[0, 0.2], [1, 0]]) { const p = S('stop', { offset: o }, g); p.style.stopColor = color; p.style.stopOpacity = n; }
+    const rayas = alturas(lo, hi);
+    for (const v of rayas) S('line', { x1: 0, x2: w, y1: Y(v), y2: Y(v), stroke: v === 0 ? 'var(--axis)' : 'var(--cds-chart-grid)' }, s);
+    const d = linePath(pts.map((p) => [X(p.t), Y(p.v)]));
+    S('path', { d: `${d}L${X(t1)},${pie}L0,${pie}Z`, fill: 'url(#cp-luz)' }, s);
+    S('path', { d, fill: 'none', stroke: color, 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }, s);
+    for (const v of rayas) S('text', { x: 0, y: Y(v) - 5, class: 'num halo', text: v === 0 ? '0 $' : usd(v) }, s);
+    const largo = t1 - t0 > 300 * 864e5;
+    for (const t of fechas(t0, t1, Math.max(2, Math.floor(w / 110)))) { const x = X(t); if (x > 20 && x < w - 24) S('text', { x, y: h - 4, 'text-anchor': 'middle', class: 'num', text: largo ? MES(t) : day(t) }, s); }
+    const u = pts[pts.length - 1];
+    S('circle', { cx: X(u.t), cy: Y(u.v), r: 8, fill: color, class: 'ahora' }, s);
+    S('circle', { cx: X(u.t), cy: Y(u.v), r: 4, fill: color, stroke: 'var(--bg)', 'stroke-width': 1.5 }, s);
+    const raya = S('line', { y1: 0, y2: pie, stroke: 'var(--axis)', visibility: 'hidden' }, s), punto = S('circle', { r: 4, fill: color, stroke: 'var(--bg)', 'stroke-width': 2, visibility: 'hidden' }, s);
+    const zona = S('rect', { x: 0, y: 0, width: w, height: h, fill: 'transparent' }, s);
+    s.style.touchAction = 'pan-y';
+    const mueve = (e) => {
+      const t = t0 + ((e.clientX - s.getBoundingClientRect().left) / (w - 8)) * (t1 - t0);
+      let i = 0, j = pts.length - 1;
+      while (j - i > 1) { const m = (i + j) >> 1; if (pts[m].t <= t) i = m; else j = m; }
+      const p = t - pts[i].t < pts[j].t - t ? pts[i] : pts[j];
+      raya.setAttribute('x1', X(p.t)); raya.setAttribute('x2', X(p.t)); punto.setAttribute('cx', X(p.t)); punto.setAttribute('cy', Y(p.v));
+      for (const q of [raya, punto]) q.setAttribute('visibility', 'visible');
+      showTip(e, fmtSignedUsd(p.v), p.ahora ? 'ahora' : new Date(p.t).toLocaleString('es-ES', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }));
+      mirando = true;
     };
-    const ticks = y.ticks(4);
-    const left = Math.ceil(d3.max(ticks, (t) => measure(fmtUsd(t), 11)) || 40) + 10;
-    const endLabel = fmtUsd(pts[pts.length - 1].total);
-    const right = Math.ceil(measure(endLabel, 12)) + 16;
-    const x = pts.length > 1
-      ? d3.scaleUtc(d3.extent(pts, (d) => d.at), [left, width - right])
-      : d3.scaleUtc([d3.utcHour.offset(pts[0].at, -1), d3.utcHour.offset(pts[0].at, 1)], [left, width - right]);
-    svg.append('g').selectAll('line').data(ticks).join('line')
-      .attr('x1', left).attr('x2', width - right).attr('y1', (t) => y(t)).attr('y2', (t) => y(t))
-      .attr('stroke', 'var(--cds-chart-grid)').attr('stroke-width', 1);
-    svg.append('g').selectAll('text').data(ticks).join('text')
-      .attr('x', left - 8).attr('y', (t) => y(t)).attr('dy', '0.32em').attr('text-anchor', 'end')
-      .attr('font-size', 11).attr('fill', 'var(--color-fg-muted)').text((t) => fmtUsd(t));
-    const xTicks = pts.length > 1 ? x.ticks(Math.max(2, Math.floor((width - left - right) / 110))) : [pts[0].at];
-    svg.append('g').selectAll('text').data(xTicks).join('text')
-      .attr('x', (t) => x(t)).attr('y', height - 6).attr('text-anchor', 'middle')
-      .attr('font-size', 11).attr('fill', 'var(--color-fg-muted)')
-      .text((t) => t.toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }));
-    if (pts.length > 1) {
-      const gid = 'cp-grad';
-      const grad = svg.append('defs').append('linearGradient').attr('id', gid).attr('x1', 0).attr('x2', 0).attr('y1', 0).attr('y2', 1);
-      [[0, .26], [.25, .16], [.5, .08], [.75, .03], [1, 0]].forEach(([o, a]) =>
-        grad.append('stop').attr('offset', o).attr('style', `stop-color:${color};stop-opacity:${a}`));
-      svg.append('path').datum(pts).attr('fill', `url(#${gid})`)
-        .attr('d', d3.area().curve(d3.curveStepAfter).x((d) => x(d.at)).y0(y(0)).y1((d) => y(d.total)));
-      svg.append('path').datum(pts).attr('fill', 'none').attr('stroke', color).attr('stroke-width', 2)
-        .attr('stroke-linecap', 'round').attr('stroke-linejoin', 'round')
-        .attr('d', d3.line().curve(d3.curveStepAfter).x((d) => x(d.at)).y((d) => y(d.total)));
-    }
-    const last = pts[pts.length - 1];
-    svg.append('circle').attr('cx', x(last.at)).attr('cy', y(last.total)).attr('r', 4.5).attr('fill', color);
-    svg.append('text').attr('x', x(last.at) + 9).attr('y', y(last.total)).attr('dy', '0.32em')
-      .attr('font-size', 12).attr('fill', 'var(--color-fg)').text(endLabel);
-    const tip = document.createElement('div');
-    tip.className = 'cp-tip';
-    tip.hidden = true;
-    const hover = svg.append('circle').attr('r', 4).attr('fill', color).attr('visibility', 'hidden');
-    const bisect = d3.bisector((d) => d.at).center;
-    svg.append('rect').attr('x', left).attr('y', 0).attr('width', width - left - right).attr('height', height).attr('fill', 'transparent')
-      .on('pointermove', (event) => {
-        const [mx] = d3.pointer(event);
-        const d = pts[bisect(pts, x.invert(mx))];
-        hover.attr('cx', x(d.at)).attr('cy', y(d.total)).attr('visibility', 'visible');
-        const when = document.createElement('div');
-        when.className = 'when';
-        when.textContent = d.at.toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-        const val = document.createElement('div');
-        val.textContent = fmtUsd(d.total);
-        tip.replaceChildren(when, val);
-        tip.hidden = false;
-        const bw = box.clientWidth;
-        const px = (x(d.at) / width) * bw;
-        tip.style.left = Math.min(Math.max(0, px - 50), bw - 110) + 'px';
-        tip.style.top = Math.max(0, (y(d.total) / height) * box.clientHeight - 52) + 'px';
-      })
-      .on('pointerleave', () => { tip.hidden = true; hover.attr('visibility', 'hidden'); });
-    box.append(tip);
+    const deja = () => { hideTip(); mirando = false; for (const q of [raya, punto]) q.setAttribute('visibility', 'hidden'); if (pendiente) { pendiente = false; pinta(); } };
+    for (const ev of ['pointerenter', 'pointermove', 'pointerdown']) zona.addEventListener(ev, mueve);
+    for (const ev of ['pointerleave', 'pointercancel']) zona.addEventListener(ev, deja);
+  }
+  let mirando = false, pendiente = false;
+  function pinta() {
+    const box = document.querySelector('.js-linea'), chips = document.querySelector('.js-chips');
+    const h = dash.data('historial'), r = dash.data('resumen'), ops = dash.data('operaciones'), c = corteAhora();
+    box.classList.toggle('dash-skeleton', h.status === 'loading');
+    if (h.status === 'error') { failedLine(box); chips.replaceChildren(); return; }
+    if (h.status !== 'ok') { box.replaceChildren(); return; }
+    const todo = h.data.map((x) => ({ t: Date.parse(x.fecha), v: Number(x.ganancia) })).filter((p) => p.t && Number.isFinite(p.v)).sort((a, b) => a.t - b.t);
+    const primera = ops.status === 'ok' ? Math.min(...ops.data.filter((o) => o.fecha).map((o) => Date.parse(o.fecha))) : NaN;
+    if (todo.length && primera < todo[0].t) todo.unshift({ t: primera, v: 0 });
+    const vivo = r.status === 'ok' ? r.data[0]?.ganancia_total : null;
+    if (todo.length && Number.isFinite(vivo)) todo.push({ t: Math.max(Date.now(), todo[todo.length - 1].t + 1), v: vivo, ahora: true });
+    if (todo.length < 2) { emptyLine(box, 'La línea se irá dibujando con las próximas horas.'); return; }
+    const en = (t) => { let p = todo[0]; for (const q of todo) { if (q.t > t) break; p = q; } return p.v; };
+    const desde = Math.max(c.desde, todo[0].t), pts = c.desde > todo[0].t ? [{ t: desde, v: en(desde) }, ...todo.filter((p) => p.t > desde)] : todo;
+    const fin = todo[todo.length - 1].v, va = fin - pts[0].v, hoy = fin - en(new Date().setHours(0, 0, 0, 0));
+    const chip = (texto, v) => { const q = document.createElement('span'), b = document.createElement('b'); q.className = 'cp-globo'; b.textContent = fmtSignedUsd(v); if (tone(v) !== 'flat') b.className = tone(v); q.append(texto, b); return q; };
+    const nota = document.createElement('span');
+    nota.className = 'cp-globo'; nota.textContent = `Todo, desde el ${day(todo[0].t)}`;
+    chips.replaceChildren(chip('Hoy', hoy), c.epoca ? chip(`Desde el cambio ${c.epoca.numero}`, va) : c.desde ? chip(c.nombre, va) : nota);
+    if (mirando) { pendiente = true; return; }
+    dibuja(box, pts, va >= 0);
+  }
+  on(pinta);
+  dash.onData(() => {
+    const r = dash.data('resumen'), m = dash.data('resultado_mercado'), f = r.status === 'ok' ? r.data[0] : null;
+    const cerradas = m.status === 'ok' ? m.data.filter((x) => x.estado === 'Cerrada') : null;
+    document.querySelector('.js-cerradas').textContent = cerradas ? `${cerradas.filter((x) => x.resultado > 0).length} ganan y ${cerradas.filter((x) => x.resultado < 0).length} pierden` : '';
+    document.querySelector('.js-libre').textContent = f?.total > 0 ? `${share(f.efectivo, f.total)} de la cartera` : '';
   });
 })();
 (() => {
@@ -361,8 +349,8 @@
     const t0 = d.points[0].t, t1 = d.points[d.points.length - 1].t;
     const w0 = Math.max(260, Math.floor(el.clientWidth) || 640), X = lin(t0, t1, L, w0 - R);
     const ends = [];
-    const flags = d.flags.filter((fl) => fl.t >= t0 && fl.t <= t1).map((fl) => {
-      const x = X(fl.t);
+    const flags = d.flags.filter((fl) => fl.t >= t0 - 36e5 && fl.t <= t1).map((fl) => {
+      const x = Math.max(L, X(fl.t));
       let lane = ends.findIndex((e) => x - e >= gap);
       if (lane < 0) lane = ends.length < 6 ? ends.length : ends.indexOf(Math.min(...ends));
       ends[lane] = x;
@@ -384,7 +372,6 @@
     S('path', { d: area, fill: 'var(--up)', 'fill-opacity': 0.14, 'clip-path': `url(#${id}a)` }, s);
     S('path', { d: area, fill: 'var(--down)', 'fill-opacity': 0.14, 'clip-path': `url(#${id}b)` }, s);
     S('path', { d: path, fill: 'none', stroke: 'var(--ink)', 'stroke-width': 2, 'stroke-linejoin': 'round' }, s);
-    if (d.desde > t0) S('rect', { class: 'js-antes', x: L, y: top, width: Math.max(0, X(Math.min(d.desde, t1)) - L), height: h - top, fill: 'var(--bg)', 'fill-opacity': 0.62 }, s);
     flags.forEach((fl) => {
       const act = fl.id === d.active;
       S('line', { x1: fl.x, x2: fl.x, y1: fl.cy + 8, y2: h, stroke: act ? 'var(--ink)' : 'var(--axis)', 'stroke-dasharray': act ? 'none' : '2 3' }, s);
@@ -447,7 +434,10 @@
       nota = `En papel, no es tu dinero: lo que habría salido poniendo 100 $ en cada REAL de Python. De las ${closed.length} cerradas, ${g.length} ganan (${usd(suma(g.map((x) => x.p)))}) y ${q.length} pierden (${usd(suma(q.map((x) => x.p)))}): son los puntos verdes y rojos. El último escalón son las ${ab.length} que siguen abiertas, a su precio de hoy (${usd(hoy)}).`;
     }
     nota += ' Cada número es un cambio de reglas: tócalo y todo el dashboard cuenta desde ahí; tócalo otra vez para quitarlo.';
-    if (c.desde) nota += ' Lo de antes sale atenuado; la línea de después también se mueve con lo que ya estaba abierto.';
+    if (c.desde && points.length) {
+      const antes = points.filter((p) => p.t <= c.desde).pop(), dentro = points.filter((p) => p.t > c.desde);
+      points = antes ? [{ ...antes, t: c.desde, r: undefined, inicio: false }, ...dentro] : dentro;
+    }
     document.querySelectorAll('.js-curva-nota').forEach((n) => { n.textContent = nota; });
     document.querySelectorAll('.js-curva').forEach((box) => {
       box.classList.toggle('dash-skeleton', src.status === 'loading');
@@ -455,7 +445,7 @@
       if (src.status !== 'ok') { box.replaceChildren(); return; }
       if (points.length < 2) { emptyLine(box, 'Aún no hay dos puntos para dibujar la curva.'); return; }
       drawEpochCurve(box, {
-        points, desde: c.desde, active: c.epoca?.id, fmt: usd,
+        points, active: c.epoca?.id, fmt: usd,
         label: m === 'papel' ? 'Lo que habría salido en papel con 100 $ en cada REAL, con los cambios de reglas marcados' : 'Total ganado en dólares con el tiempo, con los cambios de reglas marcados',
         flags: ep.status === 'ok' ? ep.data.map((e) => ({ id: e.id, n: e.numero, t: Date.parse(e.fecha), label: e.texto, donde: e.donde === 'los dos' ? 'los dos bots' : e.donde, aprobo: e.aprobo })) : [],
         tip: m === 'papel'
@@ -1357,9 +1347,11 @@
 })();
 (() => {
 
-  const { fmtUsd, fmtSignedUsd, fmtPct, fmtPrice, fmtShares, fmtWhen, tone, failedLine } = window.cp;
+  const { fmtUsd, fmtSignedUsd, fmtPct, fmtPrice, fmtShares, fmtWhen, tone, failedLine, celda, hace, day } = window.cp;
   const posTable = document.querySelector('.js-pos');
-  posTable.querySelectorAll('th').forEach((th) => th.setAttribute('aria-sort', 'none'));
+  posTable.querySelectorAll('th[data-field]').forEach((th) => th.setAttribute('aria-sort', 'none'));
+  const masCols = document.querySelector('.js-pos-mas');
+  masCols.addEventListener('click', () => { const si = posTable.classList.toggle('todo'); masCols.setAttribute('aria-pressed', String(si)); masCols.textContent = si ? 'Ver menos columnas' : 'Ver todas las columnas'; });
   posTable.querySelector('thead').addEventListener('click', (event) => {
     const btn = event.target.closest('button[data-sort]');
     if (!btn) return;
@@ -1379,8 +1371,8 @@
     const X = cp.lin(0, 1, 6, w - 6), col = `var(--${n >= e ? 'up' : 'down'})`, y = h / 2, dice = (v) => cp.dec(v, 2);
     const texto = `Entrada ${dice(e)} · ahora ${dice(n)}` + (o == null ? '' : ` · Opus ${dice(o)}`);
     return `<svg class="viz" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img" aria-label="${texto}"><title>${texto}</title>` +
-      `<line x1="6" x2="${w - 6}" y1="${y}" y2="${y}" style="stroke:var(--grid)" stroke-width="4" stroke-linecap="round"/>` +
-      `<line x1="${X(e)}" x2="${X(n)}" y1="${y}" y2="${y}" style="stroke:${col}" stroke-width="4" stroke-linecap="round" opacity=".55"/>` +
+      `<line x1="6" x2="${w - 6}" y1="${y}" y2="${y}" style="stroke:var(--grid)" stroke-width="3" stroke-linecap="round"/>` +
+      `<line x1="${X(e)}" x2="${X(n)}" y1="${y}" y2="${y}" style="stroke:${col}" stroke-width="3" stroke-linecap="round" opacity=".55"/>` +
       (o == null ? '' : `<path d="M${X(o)},${y - 6}l5,6l-5,6l-5,-6Z" style="fill:var(--bg);stroke:var(--ink)" stroke-width="1.3"/>`) +
       `<circle cx="${X(e)}" cy="${y}" r="4" style="fill:var(--bg);stroke:var(--ink2)" stroke-width="1.5"/>` +
       `<circle cx="${X(n)}" cy="${y}" r="5" style="fill:${col};stroke:var(--bg)" stroke-width="1.5"/></svg>`;
@@ -1389,25 +1381,24 @@
   function drawPositions() {
     const p = dash.data('posiciones');
     const body = posTable.querySelector('tbody');
-    posTable.querySelectorAll('th').forEach((th) => {
+    posTable.querySelectorAll('th[data-field]').forEach((th) => {
       const k = th.dataset.field;
       th.setAttribute('aria-sort', k === cp.sort.key ? (cp.sort.dir > 0 ? 'ascending' : 'descending') : 'none');
     });
     if (p.status === 'error') {
       const tr = document.createElement('tr'); const td = document.createElement('td');
-      td.colSpan = 17; failedLine(td); tr.append(td); body.replaceChildren(tr); return;
+      td.colSpan = 15; failedLine(td); tr.append(td); body.replaceChildren(tr); return;
     }
     if (p.status !== 'ok') {
       const tr = document.createElement('tr'); const td = document.createElement('td');
-      td.colSpan = 17; td.className = 'dash-skeleton'; td.textContent = '—'; tr.append(td); body.replaceChildren(tr); return;
+      td.colSpan = 15; td.className = 'dash-skeleton'; td.textContent = '—'; tr.append(td); body.replaceChildren(tr); return;
     }
     const positions = p.data.filter((r) => r.id !== 'ninguna');
     if (!positions.length) {
       const tr = document.createElement('tr'); const td = document.createElement('td');
-      td.colSpan = 17; td.className = 'cp-empty'; td.textContent = 'No tienes posiciones abiertas ahora mismo.'; tr.append(td); body.replaceChildren(tr); return;
+      td.colSpan = 15; td.className = 'cp-empty'; td.textContent = 'No tienes posiciones abiertas ahora mismo.'; tr.append(td); body.replaceChildren(tr); return;
     }
     const { key, dir } = cp.sort;
-    const { desde } = cp.corteAhora();
     const rows = [...positions].sort((a, b) => {
       const va = key === 'num' ? parseInt(a.num, 10) : a[key], vb = key === 'num' ? parseInt(b.num, 10) : b[key];
       if (typeof va === 'number' && typeof vb === 'number') return (va - vb) * dir;
@@ -1417,61 +1408,40 @@
     body.replaceChildren(...rows.map((r) => {
       const tr = document.createElement('tr');
       tr.dataset.key = r.id;
-      if (Date.parse(r.entrada) < desde) tr.className = 'cp-antes';
-      const t = tone(r.beneficio);
-      const market = document.createElement('td');
-      market.className = 'cp-market';
-      if (r.enlace) {
-        const a = document.createElement('a');
-        a.href = r.enlace; a.target = '_blank'; a.rel = 'noopener';
-        a.textContent = r.mercado;
-        market.append(a);
-      } else market.textContent = r.mercado;
-      const opt = document.createElement('td');
-      opt.className = 'opt-col';
-      const chip = document.createElement('span');
-      chip.className = 'cp-chip ' + (String(r.opcion).toLowerCase() === 'yes' ? 'yes' : String(r.opcion).toLowerCase() === 'no' ? 'no' : '');
-      chip.textContent = r.opcion;
-      opt.append(chip);
-      const now = document.createElement('td');
-      now.className = 'num';
-      const wrap = document.createElement('div'); wrap.className = 'cp-price';
-      const val = document.createElement('span'); val.className = 'cp-price-val ' + (t === 'flat' ? '' : t); val.textContent = fmtPrice(r.precio_actual);
-      const track = document.createElement('span'); track.innerHTML = trackSvg(r.precio_entrada, r.precio_actual, r.prob_opus);
-      wrap.append(val, track);
-      now.append(wrap);
-      const pnl = cell(fmtSignedUsd(r.beneficio), 'num ' + (t === 'flat' ? '' : t));
-      const pct = document.createElement('td'); pct.className = 'num';
-      const pill = document.createElement('span'); pill.className = 'cp-pill is-' + t; pill.textContent = fmtPct(r.beneficio_pct);
-      pct.append(pill);
+      const t = tone(r.beneficio), color = t === 'flat' ? '' : ' ' + t;
+      let nombre = r.mercado;
+      if (r.enlace) { nombre = document.createElement('a'); nombre.href = r.enlace; nombre.target = '_blank'; nombre.rel = 'noopener'; nombre.textContent = r.mercado; }
+      const market = celda(nombre, '-', 'cp-market'), chip = document.createElement('span'), op = String(r.opcion).toLowerCase();
+      chip.className = 'cp-chip ' + (op === 'yes' ? 'yes' : op === 'no' ? 'no' : ''); chip.textContent = r.opcion;
+      market.querySelector('small').replaceChildren(chip, `${r.num ? ' · #' + r.num : ''}${r.entrada ? ' · desde el ' + day(r.entrada) : ''}`);
+      const now = celda(fmtPrice(r.precio_actual), ' ', 'num' + color), cuando = now.querySelector('small');
+      cuando.dataset.hace = r.cambio_hora || ''; cuando.textContent = r.cambio_hora ? hace(r.cambio_hora) : '';
+      const pnl = celda(fmtSignedUsd(r.beneficio), fmtPct(r.beneficio_pct), 'num cp-gano' + color);
+      pnl.querySelector('small').className = color.trim();
+      const pista = document.createElement('td'); pista.className = 'ancho-col';
+      pista.innerHTML = trackSvg(r.precio_entrada, r.precio_actual, r.prob_opus);
+      const valor = cell(fmtUsd(r.valor), 'num opt-col');
       const previo = antes.get(r.id);
-      if (previo != null && previo !== r.precio_actual) for (const c of [now, pnl]) c.classList.add(r.precio_actual > previo ? 'cp-sube' : 'cp-baja');
-      const when = cell(fmtWhen(r.entrada), 'cp-when');
-      if (r.entrada) when.title = new Date(r.entrada).toLocaleString('es-ES');
+      if (previo != null && previo !== r.precio_actual) for (const c of [now, valor, pnl]) c.classList.add(r.precio_actual > previo ? 'cp-sube' : 'cp-baja');
       tr.append(
-        cell(r.num ? '#' + r.num : '—', 'num'),
-        market, opt, when,
-        cell(fmtShares(r.acciones), 'num opt-col'),
-        cell(fmtPrice(r.precio_entrada), 'num'),
-        now,
+        market,
+        cell(fmtWhen(r.entrada), 'cp-when mas-col'),
+        cell(fmtShares(r.acciones), 'num mas-col'),
+        cell(fmtPrice(r.precio_entrada), 'num opt-col'),
+        now, pista,
         cell(fmtUsd(r.invertido), 'num opt-col'),
-        cell(fmtUsd(r.valor), 'num'),
-        pnl, pct,
-        cell(usd0(r.liquidez), 'num opt-col'),
-        cell(usd0(r.volumen_6h), 'num opt-col'),
-        cell(usd0(r.volumen_12h), 'num opt-col'),
-        cell(usd0(r.volumen_24h), 'num opt-col'),
-        cell(usd0(r.interes_abierto), 'num opt-col'),
-        cell(usd0(r.capitalizacion), 'num opt-col'),
+        valor, pnl,
+        ...['liquidez', 'volumen_6h', 'volumen_12h', 'volumen_24h', 'interes_abierto', 'capitalizacion'].map((k) => cell(usd0(r[k]), 'num mas-col')),
       );
       return tr;
     }));
   }
   dash.onData(drawPositions);
+  setInterval(() => posTable.querySelectorAll('[data-hace]').forEach((x) => { if (x.dataset.hace) x.textContent = hace(Number(x.dataset.hace)); }), 1000);
 })();
 (() => {
 
-  const { fmtUsd, fmtSignedUsd, fmtPct, fmtPrice, fmtWhen, failedLine } = window.cp;
+  const { fmtUsd, fmtSignedUsd, fmtPct, fmtPrice, fmtWhen, failedLine, filas, celda } = window.cp;
   dash.calc('total_paso_a_paso', {
     inputs: ['operaciones', 'posiciones', 'resumen', 'senales'],
     title: 'Total ganado, operación a operación',
@@ -1508,7 +1478,7 @@
   dash.onData(() => {
     const r = dash.data('total_paso_a_paso'), g = dash.data('resumen');
     const body = document.querySelector('.js-total tbody');
-    const single = (fill) => { const tr = document.createElement('tr'); const td = document.createElement('td'); td.colSpan = 10; fill(td); tr.append(td); body.replaceChildren(tr); };
+    const single = (fill) => { const tr = document.createElement('tr'); const td = document.createElement('td'); td.colSpan = 4; fill(td); tr.append(td); filas(body, [tr]); };
     if (r.status === 'error') { single(failedLine); return; }
     if (r.status !== 'ok') { single((td) => { td.className = 'dash-skeleton'; td.textContent = '—'; }); return; }
     const td = (text, cls) => { const c = document.createElement('td'); if (cls) c.className = cls; c.textContent = text; return c; };
@@ -1516,40 +1486,36 @@
     const rows = r.data.filter((x) => cp.desdeCorte(x.fecha)).map((x) => {
       const tr = document.createElement('tr');
       tr.dataset.key = x.id;
+      const m = celda(x.mercado, `${x.como} · ${fmtPrice(x.precio_compra)} → ${fmtPrice(x.precio_salida)} · ${fmtUsd(x.pagado)} → ${fmtUsd(x.cobrado)}`, 'cp-market');
+      m.lastElementChild.prepend(Object.assign(document.createElement('span'), { className: 'solo-movil', textContent: fmtWhen(x.fecha) + ' · ' }));
       tr.append(
-        td(fmtWhen(x.fecha), 'cp-when'),
-        td(x.mercado, 'cp-market'),
-        td(x.como, 'opt-col'),
-        td(fmtPrice(x.precio_compra), 'num opt-col'),
-        td(fmtPrice(x.precio_salida), 'num opt-col'),
-        td(fmtUsd(x.pagado), 'num opt-col'),
-        td(fmtUsd(x.cobrado), 'num opt-col'),
-        td(x.resultado_pct == null ? '—' : fmtPct(x.resultado_pct), tono(x.resultado)),
-        td(fmtSignedUsd(x.resultado), tono(x.resultado) + ' cp-gano'),
-        td(fmtSignedUsd(x.total), tono(x.total) + ' cp-queda'),
+        td(fmtWhen(x.fecha), 'cp-when opt-col'),
+        m,
+        celda(fmtSignedUsd(x.resultado), x.resultado_pct == null ? '' : fmtPct(x.resultado_pct), tono(x.resultado) + ' cp-gano'),
+        td(fmtSignedUsd(x.total), tono(x.total)),
       );
       return tr;
     });
     const a = g.status === 'ok' ? g.data[0] : null;
     if (a?.posiciones) {
-      const tr = document.createElement('tr'), que = td(`${a.posiciones} ${a.posiciones === 1 ? 'posición abierta' : 'posiciones abiertas'}, sin cerrar`, 'cp-market');
-      tr.className = 'cp-ahora'; tr.dataset.key = 'abiertas';
-      tr.append(td('Ahora', 'cp-when'), que, td('Siguen abiertas', 'opt-col'), td('—', 'num opt-col'), td('—', 'num opt-col'), td(fmtUsd(a.invertido), 'num opt-col'), td('—', 'num opt-col'),
-        td(fmtPct(a.beneficio_pct), tono(a.ganancia_abierta)), td(fmtSignedUsd(a.ganancia_abierta), tono(a.ganancia_abierta) + ' cp-gano'), td(fmtSignedUsd(a.ganancia_total), tono(a.ganancia_total) + ' cp-queda'));
+      const tr = document.createElement('tr');
+      tr.dataset.key = 'abiertas';
+      tr.append(td('Ahora', 'cp-when opt-col'), celda(`${a.posiciones} ${a.posiciones === 1 ? 'posición abierta' : 'posiciones abiertas'}`, `sin cerrar · ${fmtUsd(a.invertido)} invertidos`, 'cp-market'),
+        celda(fmtSignedUsd(a.ganancia_abierta), fmtPct(a.beneficio_pct), tono(a.ganancia_abierta) + ' cp-gano'), td(fmtSignedUsd(a.ganancia_total), tono(a.ganancia_total)));
       rows.unshift(tr);
     }
     if (!rows.length) { single((c) => { c.className = 'cp-empty'; c.textContent = `Ninguna operación ${cp.corteAhora().texto}.`; }); return; }
-    body.replaceChildren(...rows);
+    filas(body, rows);
   });
 })();
 (() => {
 
-  const { fmtUsd, fmtPct, fmtPrice, fmtWhen, failedLine } = window.cp;
+  const { fmtUsd, fmtPct, fmtPrice, fmtWhen, failedLine, filas } = window.cp;
   const STATES = { filled: 'Completa', partial: 'Parcial', unfilled: 'Sin ejecutar', pending: 'En espera', error: 'Error' };
   dash.onData(() => {
     const x = dash.data('ejecuciones');
     const body = document.querySelector('.js-exe tbody');
-    const single = (fill) => { const tr = document.createElement('tr'); const td = document.createElement('td'); td.colSpan = 16; fill(td); tr.append(td); body.replaceChildren(tr); };
+    const single = (fill) => { const tr = document.createElement('tr'); const td = document.createElement('td'); td.colSpan = 10; fill(td); tr.append(td); filas(body, [tr]); };
     if (x.status === 'error') { single(failedLine); return; }
     if (x.status !== 'ok') { single((td) => { td.className = 'dash-skeleton'; td.textContent = '—'; }); return; }
     const rows = x.data.filter((r) => r.estado !== 'ninguna' && cp.desdeCorte(r.fecha));
@@ -1557,7 +1523,7 @@
       single((td) => { td.className = 'cp-empty'; td.textContent = `El bot no ha comprado ni vendido nada ${cp.corteAhora().texto}.`; });
       return;
     }
-    body.replaceChildren(...rows.sort((a, b) => new Date(b.fecha) - new Date(a.fecha)).map((r) => {
+    filas(body, rows.sort((a, b) => new Date(b.fecha) - new Date(a.fecha)).map((r) => {
       const tr = document.createElement('tr');
       tr.dataset.key = r.id;
       const td = (text, cls) => { const c = document.createElement('td'); if (cls) c.className = cls; c.textContent = text; return c; };
@@ -1589,7 +1555,7 @@
 })();
 (() => {
 
-  const { fmtUsd, fmtSignedUsd, fmtWhen, failedLine } = window.cp;
+  const { fmtUsd, fmtSignedUsd, fmtWhen, failedLine, filas, celda } = window.cp;
   const ORDEN_DINERO = ['con_dinero', 'vendida_a_mano', 'real_sin_dinero', 'no_se_sabe'];
   const AHORA = { tiene: 'la tienes', vendida: 'la vendió el bot', cobrada: 'cobrada al resolverse', resto: 'queda un resto', 'perdida al resolver': 'perdida al resolverse' };
   dash.calc('reales_resumen', {
@@ -1608,43 +1574,27 @@
     const s = dash.data('reales_resumen');
     const box = document.querySelector('.js-reales-sum');
     if (s.status !== 'ok' || !Array.isArray(s.data)) return;
-    box.replaceChildren(...s.data.map((x) => {
-      const pill = document.createElement('span');
-      pill.className = 'cp-pill is-flat';
-      const n = document.createElement('b');
-      n.dataset.source = 'reales_resumen';
-      n.dataset.where = 'dinero=' + encodeURIComponent(x.dinero);
-      n.dataset.field = 'n';
-      n.textContent = String(x.n);
-      pill.append(n, document.createTextNode(' ' + x.texto));
-      return pill;
-    }));
+    box.textContent = s.data.map((x) => `${x.n} ${x.texto}`).join(' · ');
   });
   dash.onData(() => {
     const x = dash.data('reales');
     const body = document.querySelector('.js-reales tbody');
-    const single = (fill) => { const tr = document.createElement('tr'); const td = document.createElement('td'); td.colSpan = 10; fill(td); tr.append(td); body.replaceChildren(tr); };
+    const single = (fill) => { const tr = document.createElement('tr'); const td = document.createElement('td'); td.colSpan = 4; fill(td); tr.append(td); filas(body, [tr]); };
     if (x.status === 'error') { single(failedLine); return; }
     if (x.status !== 'ok') { single((td) => { td.className = 'dash-skeleton'; td.textContent = '—'; }); return; }
     const rows = x.data.filter((r) => r.id !== 'ninguna' && cp.desdeCorte(r.fecha)).sort((a, b) => String(b.fecha ?? '').localeCompare(String(a.fecha ?? '')));
     if (!rows.length) { single((td) => { td.className = 'cp-empty'; td.textContent = cp.corteAhora().desde ? `Ninguna REAL ${cp.corteAhora().texto}.` : 'Aún no hay REAL desde el 23/10.'; }); return; }
-    body.replaceChildren(...rows.map((r) => {
+    filas(body, rows.map((r) => {
       const tr = document.createElement('tr');
       tr.dataset.key = String(r.id);
       const td = (text, cls) => { const c = document.createElement('td'); if (cls) c.className = cls; c.textContent = text; return c; };
       const g = r.ganancia_usd;
       const cls = 'num' + (g == null ? '' : g > 0.004 ? ' up' : g < -0.004 ? ' down' : '');
       tr.append(
-        td(String(r.id), 'num'),
-        td(fmtWhen(r.fecha), 'cp-when'),
-        td((r.dinero_texto ?? '❔') + (r.dinero === 'con_dinero' && AHORA[r.ahora] ? ' · ' + AHORA[r.ahora] : '')),
-        td(r.tipo_texto ?? r.tipo ?? '—'),
-        td(r.confianza_texto ?? '—', 'num'),
-        td(r.mercado ?? '', 'cp-market'),
-        td(r.entro_usd == null ? '—' : fmtUsd(r.entro_usd), 'num'),
-        td(r.previsto_usd == null ? '—' : fmtUsd(r.previsto_usd), 'num opt-col'),
-        td(g == null ? '—' : fmtSignedUsd(g), cls),
-        td(r.motivo ?? '', 'opt-col'),
+        celda(r.mercado ?? '', [`#${r.id}`, fmtWhen(r.fecha), r.tipo_texto ?? r.tipo, r.confianza_texto].filter(Boolean).join(' · '), 'cp-market'),
+        celda(r.dinero_texto ?? '❔', r.dinero === 'con_dinero' ? AHORA[r.ahora] : r.motivo),
+        celda(r.entro_usd == null ? '—' : fmtUsd(r.entro_usd), r.previsto_usd == null ? '' : `tocaba ${fmtUsd(r.previsto_usd)}`, 'num opt-col'),
+        td(g == null ? '—' : fmtSignedUsd(g), cls + ' cp-gano'),
       );
       return tr;
     }));
