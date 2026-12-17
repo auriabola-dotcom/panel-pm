@@ -167,6 +167,16 @@
   #normativa b { font-weight: 600; }
   .cp-ayuda ul { margin: 4px 0 0; padding-left: 18px; }
   .cp-ayuda h3 { margin: 16px 0 0; font-size: var(--cds-font-size-caption); font-weight: 600; color: var(--color-fg); }
+  .cp-tema { border-top: 1px solid var(--color-border-line); }
+  .cp-tema summary { cursor: pointer; list-style: none; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 16px; align-items: center; padding: 12px 0; }
+  .cp-tema summary::-webkit-details-marker { display: none; }
+  .cp-tema summary small { display: block; font-size: .75rem; color: var(--color-fg-muted); }
+  .cp-tema summary > :last-child { text-align: right; white-space: nowrap; }
+  .cp-tema .falta { color: var(--color-bad); font-weight: 600; }
+  .cp-tema ul { list-style: none; margin: 0; padding: 0 0 8px; display: grid; gap: 8px; font-size: .875rem; }
+  .cp-tema li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 16px; overflow-wrap: anywhere; }
+  .cp-tema li > :last-child { white-space: nowrap; color: var(--color-fg-muted); }
+  .cp-tema p { margin: 0; padding-bottom: 14px; font-size: .8125rem; color: var(--color-fg-muted); }
   #tip { position: absolute; z-index: 10; pointer-events: none; background: var(--color-fg); color: var(--color-bg); font-size: 12px; line-height: 1.4; padding: 7px 10px; border-radius: 8px; max-width: 260px; width: max-content; }
   #tip[hidden] { display: none; }
   #tip b { font-weight: 600; }

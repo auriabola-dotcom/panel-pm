@@ -1429,7 +1429,7 @@
       const t = tone(r.beneficio), color = t === 'flat' ? '' : ' ' + t;
       const market = celda(cp.abre(r.mercado), '-', 'cp-market'), chip = document.createElement('span'), op = String(r.opcion).toLowerCase();
       chip.className = 'cp-chip ' + (op === 'yes' ? 'yes' : op === 'no' ? 'no' : ''); chip.textContent = r.opcion;
-      market.querySelector('small').replaceChildren(chip, `${r.num ? ' · #' + r.num : ''}${r.entrada ? ' · desde el ' + day(r.entrada) : ''}`);
+      market.querySelector('small').replaceChildren(chip, `${r.num ? ' · #' + r.num : ''}${r.entrada ? ' · desde el ' + fmtWhen(r.entrada) : ''}`);
       const now = celda(fmtPrice(r.precio_actual), ' ', 'num' + color), cuando = now.querySelector('small');
       cuando.dataset.hace = r.cambio_hora || ''; cuando.textContent = r.cambio_hora ? hace(r.cambio_hora) : '';
       const pnl = celda(fmtSignedUsd(r.beneficio), fmtPct(r.beneficio_pct), 'num cp-gano' + color);
@@ -1791,6 +1791,49 @@
     caja.replaceChildren(cab, lineas.length ? ul : el('p', '', 'Ni compras ni ventas.'));
     if (lineas.length > VER) { const m = el('button', 'cp-mas', todas ? 'Ver menos' : `Ver las ${lineas.length}`); m.type = 'button'; m.style.padding = '0'; m.addEventListener('click', () => { todas = !todas; pinta(); }); caja.append(m); }
     caja.hidden = false;
+  }
+  dash.onData(pinta);
+})();
+(() => {
+
+  const { fmtWhen, fmtPrice, day, int } = window.cp;
+  const caja = document.getElementById('temas'), VER = 6, DIA = 864e5;
+  const el = (tag, cls, ...hijos) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...hijos.filter((h) => h != null)); return e; };
+  const son = (n, uno, varios) => `${int(n)} ${n === 1 ? uno : varios}`;
+  const mediodia = (d) => Date.parse(d + 'T12:00:00'), antesDe = (d) => new Date(mediodia(d) - DIA).toLocaleDateString('sv-SE');
+  function dura(dias, inicio) {
+    const con = new Set(dias.map((d) => d.dia)); let d = dias.at(-1).dia, n = 1;
+    while (con.has(antesDe(d))) { d = antesDe(d); n++; }
+    if (d === inicio) return n === 1 ? `desde el ${day(mediodia(d))} o antes` : `al menos ${n} días seguidos`;
+    if (n > 1) return `${n} días seguidos`;
+    const semana = dias.filter((x) => mediodia(d) - mediodia(x.dia) < 7 * DIA).length;
+    return semana > 1 ? `${semana} de los últimos 7 días` : 'empieza hoy';
+  }
+  const abiertos = new Set(); let todos = false;
+  function pinta() {
+    const d = dash.data('temas'), filas = d.status === 'ok' ? d.data.filter((f) => f.id !== 'ninguno') : [];
+    caja.hidden = d.status !== 'ok';
+    if (caja.hidden) return;
+    const visto = d.data[0].visto, viejo = Date.now() - Date.parse(visto) > 3 * 36e5, inicio = filas.map((f) => f.dias[0].dia).sort()[0];
+    const suben = filas.filter((f) => f.mercados.length), frios = filas.filter((f) => !f.mercados.length && Date.now() - mediodia(f.dias.at(-1).dia) < 14 * DIA).sort((a, b) => (a.dias.at(-1).dia < b.dias.at(-1).dia ? 1 : -1));
+    const lineas = suben.map((f) => {
+      const nuestro = f.titulares ? `${son(f.titulares, 'titular nuestro', 'titulares nuestros')}` : el('span', 'falta', 'ningún titular nuestro');
+      const det = el('details', 'cp-tema',
+        el('summary', '', el('span', '', el('b', '', f.tema), el('small', '', `${son(f.mercados.length, 'mercado', 'mercados')} · ${dura(f.dias, inicio)} · `, nuestro)), el('span', '', el('b', 'up', `+${f.mercados[0].sube}`), el('small', '', 'puntos'))),
+        el('ul', '', ...f.mercados.map((m) => el('li', '', el('span', '', m.mercado), el('span', '', `${fmtPrice(m.de)} → ${fmtPrice(m.a)}`)))),
+        el('p', '', f.titulares ? `En 24 h, ${son(f.titulares, 'titular', 'titulares')} del tema; Opus miró ${int(f.miro)} y dijo que sí a ${int(f.buenas)}. ${f.canales.map(([c, n]) => `@${c} ${int(n)}`).join(', ')}.` : 'En 24 h no nos ha llegado ningún titular que nombre este tema.'));
+      det.open = abiertos.has(f.id); det.addEventListener('toggle', () => { if (det.open) abiertos.add(f.id); else abiertos.delete(f.id); });
+      return det;
+    });
+    const mas = lineas.length > VER ? el('button', 'cp-mas', todos ? 'Ver menos' : `Ver los ${lineas.length}`) : null;
+    if (mas) { mas.type = 'button'; mas.addEventListener('click', () => { todos = !todos; pinta(); }); }
+    caja.replaceChildren(
+      el('div', 'cp-fila', el('h2', 'cp-card-title', 'Temas calientes'), el('span', 'cp-sub' + (viejo ? ' down' : ''), `${viejo ? 'sin actualizar desde el ' : 'a las '}${viejo ? fmtWhen(visto) : new Date(visto).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}`)),
+      lineas.length ? el('div', '', ...(todos ? lineas : lineas.slice(0, VER))) : el('p', 'cp-empty', 'Ahora mismo no sube con fuerza ningún tema de noticias.'),
+      ...[mas, frios.length ? el('p', 'cp-note', `Ya no están en la lista, porque dejaron de subir o se salieron de 0,05–0,85: ${frios.slice(0, 6).map((f) => `${f.tema} (${son(f.dias.length, 'día', 'días')}, hasta el ${day(mediodia(f.dias.at(-1).dia))})`).join(', ')}.`) : null].filter(Boolean),
+      el('details', 'cp-ayuda', el('summary', '', 'Cómo se lee'), el('p', '', 'De qué van los mercados de noticias que más han subido en las últimas 24 horas: al menos 8 puntos (de 0,30 a 0,38, por ejemplo) y 10.000 $ negociados. Solo se miran precios entre 0,05 y 0,85: si uno se sale, desaparece de aquí aunque siga subiendo. No cuentan deporte, cine, clima ni el precio de una cripto o una acción. Los titulares son los de todos nuestros canales en 24 horas que nombran el tema, no solo ese mercado; «ningún titular nuestro» avisa de que algo se mueve y no nos está llegando. Los días se apuntan desde el 17 de diciembre. Toca un tema para ver sus mercados.')),
+    );
+    caja.lastChild.open = abiertos.has('?'); caja.lastChild.addEventListener('toggle', (e) => { if (e.target.open) abiertos.add('?'); else abiertos.delete('?'); });
   }
   dash.onData(pinta);
 })();
