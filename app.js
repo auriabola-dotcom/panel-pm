@@ -1814,6 +1814,22 @@
 })();
 (() => {
 
+  const { fmtUsd, fmtPrice } = window.cp;
+  const caja = document.querySelector('.js-recien');
+  const QUE = { Compra: 'Recién comprada', Venta: 'Recién vendida', Cobro: 'Recién cobrada' };
+  const el = (tag, ...hijos) => { const e = document.createElement(tag); e.append(...hijos); return e; };
+  dash.onData(() => {
+    const d = dash.data('recientes'), filas = d.status === 'ok' ? [...d.data].sort((a, b) => b.t - a.t) : [];
+    caja.hidden = !filas.length;
+    caja.replaceChildren(...filas.map((m) => el('div',
+      el('span', el('b', QUE[m.tipo] ?? m.tipo), ` · ${m.mercado}`),
+      el('b', fmtUsd(m.usd)),
+      el('small', [m.opcion, m.precio == null ? null : `a ${fmtPrice(m.precio)}`, `a las ${new Date(m.t).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}`, 'por confirmar'].filter(Boolean).join(' · ')))),
+    ...(filas.length ? [el('small', 'Los totales y la tabla se ponen al día solos en cuanto Polymarket lo confirme.')] : []));
+  });
+})();
+(() => {
+
   const { fmtWhen, fmtPrice, day, int } = window.cp;
   const caja = document.getElementById('temas'), VER = 6, DIA = 864e5;
   const el = (tag, cls, ...hijos) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...hijos.filter((h) => h != null)); return e; };

@@ -151,6 +151,12 @@
   .cp-pasos blockquote { margin: 4px 0; padding: 10px 14px; background: var(--suave); border-radius: 12px; white-space: pre-line; overflow-wrap: anywhere; font-size: .875rem; }
   .cp-visita { display: grid; gap: 10px; background: var(--suave); border-radius: 16px; padding: 16px 20px; margin-bottom: -1.5rem; min-width: 0; }
   .cp-visita[hidden] { display: none; }
+  .cp-recien { display: grid; gap: 10px; background: var(--suave); border-radius: 16px; padding: 14px 20px; margin-bottom: 12px; min-width: 0; font-size: .875rem; }
+  .cp-recien[hidden] { display: none; }
+  .cp-recien > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; }
+  .cp-recien b { font-weight: 600; }
+  .cp-recien > div > :nth-child(2) { text-align: right; white-space: nowrap; }
+  .cp-recien small { grid-column: 1 / -1; color: var(--color-fg-muted); font-size: .8125rem; }
   .cp-visita-head { display: flex; align-items: center; gap: 4px 12px; flex-wrap: wrap; }
   .cp-visita-head h2 { margin: 0; font-size: var(--cds-font-size-body); font-weight: 600; }
   .cp-visita-head .cp-cerrar { width: 28px; height: 28px; margin: -4px -8px -4px auto; font-size: 16px; color: var(--color-fg-muted); }
