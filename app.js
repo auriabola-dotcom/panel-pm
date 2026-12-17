@@ -1474,7 +1474,7 @@
   const { fmtUsd, fmtSignedUsd, fmtPct, fmtPrice, fmtWhen, failedLine } = window.cp;
   dash.calc('total_paso_a_paso', {
     inputs: ['operaciones', 'posiciones', 'resumen', 'senales'],
-    title: 'Tu total, operación a operación',
+    title: 'Total ganado, operación a operación',
     description: 'Cada operación cerrada, con lo ganado a precio medio de compra y el total ganado justo después. Las ventas seguidas de un mismo mercado (menos de un día entre ellas) van juntas.',
     fn: (operaciones, posiciones, resumen, senales) => {
       const clave = (x) => x.mercado + '|' + x.opcion, abiertas = new Set(posiciones.map(clave)), ahora = Date.parse(resumen[0]?.actualizado);
