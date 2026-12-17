@@ -141,7 +141,9 @@
     b.addEventListener('click', () => window.cp.historia(mercado, cual));
     return b;
   }
-  window.cp = { filas, celda, abre, hace, fmtUsd, fmtSignedUsd, fmtPct, fmtPrice, fmtShares, fmtWhen, tone, failedLine, emptyLine, int, dec, usd, pct, share, day, lin, linePath, mean, median, bootInterval, resumenPct, S, svgFor, showTip, hideTip, tip, pick, corte, corteAhora, desdeCorte, modo, estado, on,
+  const van = (n, una, varias) => `${int(n)} ${n === 1 ? una : varias}`;
+  const ganaron = (n) => van(n, 'ganó', 'ganaron'), perdieron = (n) => van(n, 'perdió', 'perdieron'), siguen = (n) => van(n, 'sigue abierta', 'siguen abiertas');
+  window.cp = { ganaron, perdieron, siguen, filas, celda, abre, hace, fmtUsd, fmtSignedUsd, fmtPct, fmtPrice, fmtShares, fmtWhen, tone, failedLine, emptyLine, int, dec, usd, pct, share, day, lin, linePath, mean, median, bootInterval, resumenPct, S, svgFor, showTip, hideTip, tip, pick, corte, corteAhora, desdeCorte, modo, estado, on,
     sort: { key: 'entrada', dir: -1 } };
   root.style.setProperty('--cp-inv', dash.colors[0]);
   const TABS = ['resultados', 'optimizacion'];
@@ -354,7 +356,7 @@
   dash.onData(() => {
     const r = dash.data('resumen'), m = dash.data('resultado_mercado'), f = r.status === 'ok' ? r.data[0] : null;
     const cerradas = m.status === 'ok' ? m.data.filter((x) => x.estado === 'Cerrada') : null;
-    document.querySelector('.js-cerradas').textContent = cerradas ? `${cerradas.filter((x) => x.resultado > 0).length} ganan y ${cerradas.filter((x) => x.resultado < 0).length} pierden` : '';
+    document.querySelector('.js-cerradas').textContent = cerradas ? `${cp.ganaron(cerradas.filter((x) => x.resultado > 0).length)} y ${cp.perdieron(cerradas.filter((x) => x.resultado < 0).length)}` : '';
     document.querySelector('.js-libre').textContent = f?.total > 0 ? `${share(f.efectivo, f.total)} de la cartera` : '';
   });
 })();
@@ -423,11 +425,13 @@
     [t0, t1].forEach((t, i) => S('text', { x: X(t), y: h + 15, 'text-anchor': i ? 'end' : 'start', class: 'num', text: day(t) }, s));
   }
   const when = (t) => new Date(t).toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-  let encima = false, debe = false, espera;
+  let encima = false, debe = false, globo = false, espera;
   const suelta = () => { encima = false; if (debe) { debe = false; pinta(); } };
   document.querySelectorAll('.js-curva').forEach((box) => {
-    for (const ev of ['pointerenter', 'pointerdown']) box.addEventListener(ev, () => { clearTimeout(espera); encima = true; });
-    for (const ev of ['pointerleave', 'pointercancel']) box.addEventListener(ev, (e) => { clearTimeout(espera); if (e.pointerType === 'mouse') suelta(); else espera = setTimeout(suelta, 6000); });
+    for (const ev of ['pointerenter', 'pointerdown']) box.addEventListener(ev, () => { clearTimeout(espera); encima = globo = true; });
+    for (const ev of ['pointerleave', 'pointercancel']) box.addEventListener(ev, (e) => { clearTimeout(espera); if (e.pointerType === 'mouse') { globo = false; suelta(); } else espera = setTimeout(suelta, 6000); });
+    box.addEventListener('focusout', () => setTimeout(() => { if (debe && !encima && !box.contains(document.activeElement)) suelta(); }));
+    document.addEventListener('pointerdown', (e) => { if (!box.contains(e.target)) globo = false; });
   });
   function pinta() {
     const m = modo(), src = dash.data(m === 'papel' ? 'senales' : 'historial'), ep = dash.data('epocas'), ops = dash.data('operaciones'), sen = dash.data('senales'), res = dash.data('reloj');
@@ -458,7 +462,7 @@
         const t = Math.max(c.ahora, points[points.length - 1].t);
         points.push({ t, v, n: closed.length }, { t, v: v + hoy, n: closed.length, ab: ab.length, hoy });
       }
-      nota = `En papel, no es tu dinero: lo que habría salido poniendo 100 $ en cada REAL de Python. De las ${closed.length} cerradas, ${g.length} ganan (${usd(suma(g.map((x) => x.p)))}) y ${q.length} pierden (${usd(suma(q.map((x) => x.p)))}): son los puntos verdes y rojos. El último escalón son las ${ab.length} que siguen abiertas, a su precio de hoy (${usd(hoy)}).`;
+      nota = `En papel, no es tu dinero: lo que habría salido poniendo 100 $ en cada REAL de Python. De las ${closed.length} cerradas, ${cp.ganaron(g.length)} (${usd(suma(g.map((x) => x.p)))}) y ${cp.perdieron(q.length)} (${usd(suma(q.map((x) => x.p)))}): son los puntos verdes y rojos. El último escalón son las ${ab.length} que siguen abiertas, a su precio de hoy (${usd(hoy)}).`;
     }
     nota += ' Cada número es un cambio de reglas: tócalo y todo el dashboard cuenta desde ahí; tócalo otra vez para quitarlo.';
     if (c.desde && points.length) {
@@ -474,6 +478,7 @@
       const firma = [m, c.desde, c.epoca?.id, src.data.length, ep.status, ops.status, box.clientWidth].join('|');
       if (firma === box.dataset.firma && (encima || box.contains(document.activeElement))) { debe = true; return; }
       box.dataset.firma = firma;
+      if (globo) { hideTip(); globo = false; }
       drawEpochCurve(box, {
         points, active: c.epoca?.id, fmt: usd,
         label: m === 'papel' ? 'Lo que habría salido en papel con 100 $ en cada REAL, con los cambios de reglas marcados' : 'Total ganado en dólares con el tiempo, con los cambios de reglas marcados',
@@ -493,7 +498,7 @@
   const DINERO_REAL = '2026-10-21';
   const ORDEN = { gana: 0, pierde: 1, abierta: 2, sindato: 3, sin: 4 };
   const COLOR = { gana: 'var(--up)', pierde: 'var(--down)', abierta: 'var(--accent)', sindato: 'none', sin: 'var(--ghost)' };
-  const DICE = { gana: 'gana', pierde: 'pierde', abierta: 'sigue abierta', sindato: 'cerrada, sin dato de lo ganado' };
+  const DICE = { gana: 'ganó', pierde: 'perdió', abierta: 'sigue abierta', sindato: 'cerrada, sin dato de lo ganado' };
   function drawUnitDays(el, d) {
     const c = 11, top = 16, maxN = Math.max(3, ...d.days.map((x) => x.items.length)), base = top + maxN * c;
     const need = 24 + d.days.length * (c + 3) + 4;
@@ -549,8 +554,8 @@
     document.querySelectorAll('.js-dias-frase').forEach((el) => {
       const de = c.desde ? c.texto : 'en total';
       el.textContent = !ok ? '' : !reales.length ? `Ninguna REAL ${c.texto}.`
-        : dinero ? `${reales.length} REAL ${de}; ${reales.length - n('sin')} con dinero: ${n('gana')} ganan, ${n('pierde')} pierden y ${n('abierta')} siguen abiertas${n('sindato') ? ` (${n('sindato')} sin dato)` : ''}.`
-        : `${reales.length} REAL ${de}, en papel: ${n('gana')} ganan, ${n('pierde')} pierden y ${n('abierta')} siguen abiertas.`;
+        : dinero ? `${reales.length} REAL ${de}; ${reales.length - n('sin')} con dinero: ${cp.ganaron(n('gana'))}, ${cp.perdieron(n('pierde'))} y ${cp.siguen(n('abierta'))}${n('sindato') ? ` (${n('sindato')} sin dato)` : ''}.`
+        : `${reales.length} REAL ${de}, en papel: ${cp.ganaron(n('gana'))}, ${cp.perdieron(n('pierde'))} y ${cp.siguen(n('abierta'))}.`;
     });
     document.querySelectorAll('.js-dias').forEach((box) => {
       box.classList.toggle('dash-skeleton', src.status === 'loading');
@@ -561,8 +566,8 @@
       drawUnitDays(box, {
         days, flag: DINERO_REAL,
         scroll: pane && box.dataset.firma === firma ? pane.scrollLeft : null,
-        label: dinero ? 'REAL por día: con dinero y ganan, con dinero y pierden, abiertas y sin dinero' : 'REAL por día en papel: ganan, pierden y abiertas',
-        key: [['gana', 'gana'], ['pierde', 'pierde'], ['abierta', 'abierta'], ...(n('sindato') ? [['sindato', 'sin dato']] : []), ...(dinero ? [['sin', 'sin dinero']] : [])],
+        label: dinero ? 'REAL por día: con dinero y ganaron, con dinero y perdieron, abiertas y sin dinero' : 'REAL por día en papel: ganaron, perdieron y abiertas',
+        key: [['gana', 'ganó'], ['pierde', 'perdió'], ['abierta', 'abierta'], ...(n('sindato') ? [['sindato', 'sin dato']] : []), ...(dinero ? [['sin', 'sin dinero']] : [])],
         dice: ({ r, st }) => dinero
           ? (st === 'sin' ? (r.dinero === 'antes_bot_real' ? 'De antes de bot-real: sin dinero' : `Sin dinero: ${r.sin_dinero ?? 'no se sabe'}`) : `Con dinero, ${DICE[st]}${r.ganancia_usd == null ? '' : ': ' + fmtSignedUsd(r.ganancia_usd)}`)
           : `En papel, ${DICE[st]}${r.papel_pct == null ? '' : ': ' + pct(r.papel_pct, 1)}`,
@@ -577,7 +582,7 @@
   dash.calc('portada', {
     inputs: ['senales', 'ganancia', 'operaciones', 'resumen', 'epocas'],
     title: 'Tres cifras',
-    description: 'REAL al día, parte de las cerradas que gana y lo ganado al día, para la época o el periodo elegidos. En dinero, lo de bot-real; en papel, las REAL de Python en %.',
+    description: 'REAL al día, parte de las cerradas que ganó y lo ganado al día, para la época o el periodo elegidos. En dinero, lo de bot-real; en papel, las REAL de Python en %.',
     fn: (senales, ganancia, operaciones, resumen, epocas) => {
       const p = dash.params(), c = cp.corte(p, epocas, resumen), papel = p.modo === 'papel', r = resumen[0];
       const reales = senales.filter((s) => s.clase === 'real' && Date.parse(s.fecha) >= c.desde);
@@ -593,8 +598,8 @@
         reales_texto: corto ? String(cuentan) : cp.dec(cuentan / dias, 2),
         reales_nota: papel ? `${cuentan} REAL de Python ${enDias}, con o sin dinero` : `${cuentan} con dinero ${enDias}, de ${reales.length} REAL de Python${c.desde ? '' : ' desde el 24/09'}`,
         ganan_texto: cerradas >= 5 ? cp.share(gan, cerradas) : cerradas ? `${gan} de ${cerradas}` : '—',
-        ganan_nota: (cerradas >= 5 ? `${gan} de ${cerradas} ya cerradas` : cerradas ? 'Muy pocas cerradas para dar un %' : 'Ninguna cerrada todavía') + ` · ${n('abierta')} siguen abiertas, sin contar` + (n('sindato') ? ` · ${n('sindato')} sin dato` : ''),
-        resultado_titulo: papel ? 'Rinde cada REAL cerrada (mediana)' : corto ? 'Ganado' : 'Ganado al día',
+        ganan_nota: (cerradas >= 5 ? `${gan} de ${cerradas} ya cerradas` : cerradas ? 'Muy pocas cerradas para dar un %' : 'Ninguna cerrada todavía') + ` · ${cp.siguen(n('abierta'))}, sin contar` + (n('sindato') ? ` · ${n('sindato')} sin dato` : ''),
+        resultado_titulo: papel ? 'Rindió cada REAL cerrada (mediana)' : corto ? 'Ganado' : 'Ganado al día',
         capital_nota: `Capital usado ahora mismo: ${cp.int(r.invertido)} $ metidos en posiciones, que hoy valen el ${cp.share(r.valor_posiciones, r.total)} de los ${cp.int(r.total)} $ de la cartera.`,
       };
       if (papel) {
@@ -685,7 +690,7 @@
       { key: 'analizados', name: 'Analizados por Opus', n: rech + pos.length, pass: { label: 'positivas', n: pos.length }, parts: [{ key: 'rechazados', label: 'Rechazados', n: rech }] },
       { key: 'positivas', name: 'Positivas', n: pos.length, pass: { label: 'REAL', n: real.length }, parts: grupos(cuenta(no, (s) => s.motivo_texto), 6) },
       { key: 'reales', name: 'REAL de Python', n: real.length, pass: { label: 'con dinero', n: con.length }, parts: grupos(cuenta(sin, sinTexto), 6) },
-      { key: 'dinero', name: 'Con dinero en bot-real', n: con.length, pass: null, parts: [fin('gana', 'Ganan', 'up'), fin('pierde', 'Pierden', 'down'), fin('abierta', 'Abiertas', 'open'), fin('sindato', 'Sin dato', 'none')] },
+      { key: 'dinero', name: 'Con dinero en bot-real', n: con.length, pass: null, parts: [fin('gana', 'Ganaron', 'up'), fin('pierde', 'Perdieron', 'down'), fin('abierta', 'Abiertas', 'open'), fin('sindato', 'Sin dato', 'none')] },
     ];
   }
   let sel = null;
@@ -827,11 +832,11 @@
   let vista = 'python', elegido = null, antes = null;
   function ficha(s) {
     const dinero = s.clase === 'real' ? estado(s, 'dinero') : null, papel = s.papel_pct == null ? null : estado(s, 'papel');
-    if (dinero && dinero !== 'sin') return { tier: 'dinero', st: dinero, fin: { gana: 'Gana', pierde: 'Pierde', abierta: 'Abierta', sindato: 'Sin dato' }[dinero] };
+    if (dinero && dinero !== 'sin') return { tier: 'dinero', st: dinero, fin: { gana: 'Ganó', pierde: 'Perdió', abierta: 'Abierta', sindato: 'Sin dato' }[dinero] };
     if (dinero) return { tier: 'sin', st: papel, fin: 'REAL sin dinero' };
     return { tier: 'sombra', st: papel, fin: papel ? { gana: 'Habría ganado', pierde: 'Habría perdido', abierta: 'Sin resolver' }[papel] : 'Sin resultado' };
   }
-  const FIN = ['Gana', 'Pierde', 'Abierta', 'Sin dato', 'REAL sin dinero', 'Habría ganado', 'Habría perdido', 'Sin resolver', 'Sin resultado'];
+  const FIN = ['Ganó', 'Perdió', 'Abierta', 'Sin dato', 'REAL sin dinero', 'Habría ganado', 'Habría perdido', 'Sin resolver', 'Sin resultado'];
   const TIERS = ['dinero', 'sin', 'sombra'], STS = ['gana', 'pierde', 'abierta', 'sindato', null];
   function preparar(senales) {
     const cuenta = new Map();
