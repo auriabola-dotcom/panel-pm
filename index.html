@@ -85,7 +85,7 @@
   <section class="cp-card" id="posiciones">
     <div class="cp-card-head">
       <h2 class="cp-card-title">Posiciones abiertas</h2>
-      <p class="cp-note">«Ahora» es el precio al que podrías vender, el que apunta el bot de Python cada minuto (si no lo sigue, el de Polymarket); el dashboard lo recoge cada vez que se actualiza. La pista va de 0 a 1: ○ es tu precio de entrada, ● el precio de ahora (verde si va a favor) y ◆ la probabilidad que dio Opus, o sea, hasta dónde creía que debía llegar. Las columnas de la derecha son del mercado entero, de la foto horaria que guarda bot-real: liquidez (dinero en órdenes cerca del precio), volumen negociado en 6, 12 y 24 h («—» hasta tener fotos de hace ese tiempo), interés abierto (acciones en circulación: cada par SÍ + NO vale 1 $) y capitalización de tu opción (interés abierto × su precio).</p>
+      <p class="cp-note">«Ahora» es el precio que enseña Polymarket, y se mueve solo en cuanto cambia. La pista va de 0 a 1: ○ es tu precio de entrada, ● el precio de ahora (verde si va a favor) y ◆ la probabilidad que dio Opus, o sea, hasta dónde creía que debía llegar. Las columnas de la derecha son del mercado entero, de la foto horaria que guarda bot-real: liquidez (dinero en órdenes cerca del precio), volumen negociado en 6, 12 y 24 h («—» hasta tener fotos de hace ese tiempo), interés abierto (acciones en circulación: cada par SÍ + NO vale 1 $) y capitalización de tu opción (interés abierto × su precio).</p>
     </div>
     <div class="cp-table-wrap">
       <table class="cp-table js-pos" data-source="posiciones" data-row-key="id">
@@ -108,6 +108,31 @@
             <th data-field="volumen_24h" class="num opt-col"><button type="button" data-sort="volumen_24h">Vol. 24 h</button></th>
             <th data-field="interes_abierto" class="num opt-col"><button type="button" data-sort="interes_abierto">Int. abierto</button></th>
             <th data-field="capitalizacion" class="num opt-col"><button type="button" data-sort="capitalizacion">Cap.</button></th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+  <section class="cp-card" id="total">
+    <div class="cp-card-head">
+      <h2 class="cp-card-title">Tu total, operación a operación</h2>
+      <p class="cp-note">Lo que ya has cerrado, de lo más nuevo a lo más antiguo: cuánto ganaste o perdiste en cada operación y cómo quedó tu total justo después. La primera línea suma lo que van ganando ahora las posiciones abiertas.</p>
+    </div>
+    <div class="cp-table-wrap">
+      <table class="cp-table js-total" data-source="total_paso_a_paso" data-row-key="id">
+        <thead>
+          <tr>
+            <th data-field="fecha">Fecha</th>
+            <th data-field="mercado">Mercado</th>
+            <th data-field="como" class="opt-col">Cómo acabó</th>
+            <th data-field="precio_compra" class="num opt-col">Compraste a</th>
+            <th data-field="precio_salida" class="num opt-col">Saliste a</th>
+            <th data-field="pagado" class="num opt-col">Pagaste</th>
+            <th data-field="cobrado" class="num opt-col">Cobraste</th>
+            <th data-field="resultado_pct" class="num">%</th>
+            <th data-field="resultado" class="num">Ganaste</th>
+            <th data-field="total" class="num">Tu total</th>
           </tr>
         </thead>
         <tbody></tbody>
@@ -198,79 +223,6 @@
     </div>
     <div class="cp-viz js-dias" data-source="senales"></div>
   </section>
-  <section class="cp-card" id="resultado">
-    <div class="cp-card-head">
-      <h2 class="cp-card-title">Resultado de cada operación</h2>
-      <p class="cp-note">Por cada mercado, de la más antigua a la más reciente: cuándo entraste, si la compra y la venta las hizo el bot (automática) o tú (manual), a cuánto compraste, a cuánto vendiste (o cobraste) y cuánto ganaste o perdiste. Las que siguen abiertas salen como «Abierta»: lo que van ganando está arriba, en posiciones abiertas.</p>
-    </div>
-    <div class="cp-table-wrap">
-      <table class="cp-table js-res" data-source="resultado_mercado" data-row-key="mercado">
-        <thead>
-          <tr>
-            <th data-field="fecha_entrada">Fecha</th>
-            <th data-field="mercado">Mercado</th>
-            <th data-field="entrada">Entrada</th>
-            <th data-field="salida">Salida</th>
-            <th data-field="estado">Estado</th>
-            <th data-field="precio_compra" class="num">Compraste a</th>
-            <th data-field="precio_venta" class="num">Vendiste a</th>
-            <th data-field="pagado" class="num opt-col">Pagaste</th>
-            <th data-field="cobrado" class="num opt-col">Cobraste</th>
-            <th data-field="resultado" class="num">Resultado</th>
-            <th data-field="resultado_pct" class="num">%</th>
-          </tr>
-        </thead>
-        <tbody></tbody>
-      </table>
-    </div>
-  </section>
-  <section class="cp-card" id="ejecuciones">
-    <div class="cp-card-head">
-      <h2 class="cp-card-title">Cómo compró y vendió el bot</h2>
-      <p class="cp-note">«Quería meter» es lo que tocaba según tu cartera y «Entró», lo que se compró de verdad: si no había más vendedores a buen precio, el resto se queda en efectivo. En las ventas, «Entró» es lo cobrado y el % son las acciones vendidas. «Precio Python» es el precio del bot de Python y «Tu precio», el que conseguiste: si coinciden, no pagaste nada de más.</p>
-    </div>
-    <div class="cp-table-wrap">
-      <table class="cp-table js-exe" data-source="ejecuciones" data-row-key="id">
-        <thead>
-          <tr>
-            <th data-field="fecha">Fecha</th>
-            <th data-field="tipo">Tipo</th>
-            <th data-field="mercado">Mercado</th>
-            <th data-field="presupuesto" class="num">Quería meter</th>
-            <th data-field="importe" class="num">Entró</th>
-            <th data-field="completado_pct" class="num">%</th>
-            <th data-field="precio_objetivo" class="num">Precio Python</th>
-            <th data-field="precio_medio" class="num">Tu precio</th>
-            <th data-field="slippage_pct" class="num opt-col">Diferencia</th>
-            <th data-field="estado" class="opt-col">Estado</th>
-          </tr>
-        </thead>
-        <tbody></tbody>
-      </table>
-    </div>
-  </section>
-  <section class="cp-card" id="operaciones">
-    <div class="cp-card-head">
-      <h2 class="cp-card-title">Últimas operaciones</h2>
-      <p class="cp-note">Compras, ventas y cobros, de la más reciente a la más antigua.</p>
-    </div>
-    <div class="cp-table-wrap">
-      <table class="cp-table js-ops" data-source="operaciones" data-row-key="id">
-        <thead>
-          <tr>
-            <th data-field="fecha">Fecha</th>
-            <th data-field="tipo">Tipo</th>
-            <th data-field="mercado">Mercado</th>
-            <th data-field="opcion" class="opt-col">Opción</th>
-            <th data-field="acciones" class="num opt-col">Acciones</th>
-            <th data-field="precio" class="num">Precio</th>
-            <th data-field="importe" class="num">Importe</th>
-          </tr>
-        </thead>
-        <tbody></tbody>
-      </table>
-    </div>
-  </section>
   </div>
   <div class="cp-tab" id="optimizacion" role="tabpanel" aria-labelledby="tab-optimizacion" hidden>
     <h2 class="cp-h2" id="portada">Portada</h2>
@@ -356,6 +308,31 @@
       </div>
     </div>
   </section>
+  <section class="cp-card" id="ejecuciones">
+    <div class="cp-card-head">
+      <h2 class="cp-card-title">¿Compró y vendió el bot a buen precio?</h2>
+      <p class="cp-note">«Quería meter» es lo que tocaba según tu cartera y «Entró», lo que se compró de verdad: si no había más vendedores a buen precio, el resto se queda en efectivo. En las ventas, «Entró» es lo cobrado y el % son las acciones vendidas. «Precio Python» es el precio del bot de Python y «Tu precio», el que conseguiste: si coinciden, no pagaste nada de más.</p>
+    </div>
+    <div class="cp-table-wrap">
+      <table class="cp-table js-exe" data-source="ejecuciones" data-row-key="id">
+        <thead>
+          <tr>
+            <th data-field="fecha">Fecha</th>
+            <th data-field="tipo">Tipo</th>
+            <th data-field="mercado">Mercado</th>
+            <th data-field="presupuesto" class="num">Quería meter</th>
+            <th data-field="importe" class="num">Entró</th>
+            <th data-field="completado_pct" class="num">%</th>
+            <th data-field="precio_objetivo" class="num">Precio Python</th>
+            <th data-field="precio_medio" class="num">Tu precio</th>
+            <th data-field="slippage_pct" class="num opt-col">Diferencia</th>
+            <th data-field="estado" class="opt-col">Estado</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
   <section class="cp-card" id="liquidez">
     <div class="cp-card-head">
       <h2 class="cp-card-title js-tvl-title">Dinero depositado en Polymarket International</h2>
@@ -391,6 +368,7 @@
 </div>
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js" integrity="sha512-M7nHCiNUOwFt6Us3r8alutZLm9qMt4s9951uo8jqO4UwJ1hziseL6O3ndFyigx6+LREfZqnhHxYjKRJ8ZQ69DQ==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<script src="cuentas.js"></script>
 <script src="runtime.js"></script>
 <script type="module" src="puerta.js"></script>
 </body>

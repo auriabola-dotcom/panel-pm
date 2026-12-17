@@ -46,8 +46,17 @@
   const DATOS = ['resumen', 'posiciones', 'historial', 'epocas', 'operaciones', 'ejecuciones', 'senales', 'reales', 'embudo', 'liquidez', 'leyenda', 'mercados'];
   const AL_VERLO = { mercados: 'liquidez' };
   const $ = (id) => document.getElementById(id);
-  const pon = (id, data) => { const f = fuente(id); f.rev++; f.out = { status: 'ok', data }; avisar(); };
+  const pon = (id, data) => { const f = fuente(id); if (f.out.status === 'ok' && JSON.stringify(f.out.data) === JSON.stringify(data)) return; f.rev++; f.out = { status: 'ok', data }; avisar(); };
   const falla = (id) => { const f = fuente(id); f.rev++; f.out = { status: 'error', data: null }; avisar(); };
+  const recibido = {};
+  let vivo = null;
+  function llega(id, data) { recibido[id] = data; if (id === 'posiciones' || id === 'resumen') mezcla(); else pon(id, data); }
+  function mezcla() {
+    const { posiciones, resumen } = recibido;
+    if (!posiciones || !resumen?.length) return;
+    const v = window.cuentas.ponerPrecios(posiciones, resumen, (p) => { const n = vivo?.[window.cuentas.corto(p.id)]; return typeof n === 'number' ? { precio: n } : null; });
+    pon('posiciones', v.posiciones); pon('resumen', v.resumen);
+  }
   let abierto = null;
   function abrir() {
     if (!abierto) abierto = new Promise((ok, mal) => {
@@ -75,9 +84,9 @@
   }
   let latido = 0, conectado = false;
   function pintarEstado() {
-    const s = (Date.now() - latido) / 1000, vivo = conectado && latido && s < 180;
-    $('estado').className = 'estado ' + (vivo ? 'vivo' : 'parado');
-    $('estado').textContent = !conectado ? 'Sin conexión: lo que ves es lo último que llegó' : !latido ? 'Esperando datos' : vivo ? 'En vivo'
+    const s = (Date.now() - latido) / 1000, bien = conectado && latido && s < 180;
+    $('estado').className = 'estado ' + (bien ? 'vivo' : 'parado');
+    $('estado').textContent = !conectado ? 'Sin conexión: lo que ves es lo último que llegó' : !latido ? 'Esperando datos' : bien ? (vivo ? 'En vivo' : 'En vivo · precios cada minuto')
       : `Sin datos nuevos desde hace ${s < 5400 ? Math.round(s / 60) + ' min' : Math.round(s / 3600) + ' h'}`;
   }
   setInterval(pintarEstado, 15e3);
@@ -93,7 +102,7 @@
         oir('datos/' + n, async (v) => {
           const mio = ++turno;
           if (!v?.z) return;
-          try { const j = await abrirPaquete(v.z); if (mio === turno) pon(n, j); } catch (e) { console.error(n, e); if (mio === turno) falla(n); }
+          try { const j = await abrirPaquete(v.z); if (mio === turno) llega(n, j); } catch (e) { console.error(n, e); if (mio === turno) falla(n); }
         }, () => falla(n));
       };
       oir('.info/connected', (v) => { conectado = v === true; pintarEstado(); });
@@ -102,6 +111,7 @@
       });
       await abrir();
       for (const n of DATOS) if (n in AL_VERLO) alLlegar(AL_VERLO[n], () => escucha(n)); else escucha(n);
+      oir('vivo', (v) => { vivo = v; mezcla(); pintarEstado(); }, () => { vivo = null; mezcla(); });
     },
   };
 })();

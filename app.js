@@ -178,13 +178,9 @@
     });
     const alloc = document.getElementById('reparto');
     if (!row || !(row.total > 0)) { alloc.replaceChildren(); return; }
-    const inv = document.createElement('span');
-    inv.className = 'seg-inv';
-    inv.style.width = (row.valor_posiciones / row.total) * 100 + '%';
-    const cash = document.createElement('span');
-    cash.className = 'seg-cash';
-    cash.style.width = (row.efectivo / row.total) * 100 + '%';
-    alloc.replaceChildren(inv, cash);
+    if (!alloc.children.length) alloc.replaceChildren(...['seg-inv', 'seg-cash'].map((c) => { const t = document.createElement('span'); t.className = c; return t; }));
+    alloc.children[0].style.width = (row.valor_posiciones / row.total) * 100 + '%';
+    alloc.children[1].style.width = (row.efectivo / row.total) * 100 + '%';
     if (!allocAnimated) { alloc.classList.add('grow'); allocAnimated = true; }
   });
   dash.calc('resultado_mercado', {
@@ -1389,6 +1385,7 @@
       `<circle cx="${X(e)}" cy="${y}" r="4" style="fill:var(--bg);stroke:var(--ink2)" stroke-width="1.5"/>` +
       `<circle cx="${X(n)}" cy="${y}" r="5" style="fill:${col};stroke:var(--bg)" stroke-width="1.5"/></svg>`;
   }
+  let vistos = new Map();
   function drawPositions() {
     const p = dash.data('posiciones');
     const body = posTable.querySelector('tbody');
@@ -1416,6 +1413,7 @@
       if (typeof va === 'number' && typeof vb === 'number') return (va - vb) * dir;
       return String(va ?? '').localeCompare(String(vb ?? ''), 'es') * dir;
     });
+    const antes = vistos; vistos = new Map(positions.map((r) => [r.id, r.precio_actual]));
     body.replaceChildren(...rows.map((r) => {
       const tr = document.createElement('tr');
       tr.dataset.key = r.id;
@@ -1446,6 +1444,8 @@
       const pct = document.createElement('td'); pct.className = 'num';
       const pill = document.createElement('span'); pill.className = 'cp-pill is-' + t; pill.textContent = fmtPct(r.beneficio_pct);
       pct.append(pill);
+      const previo = antes.get(r.id);
+      if (previo != null && previo !== r.precio_actual) for (const c of [now, pnl]) c.classList.add(r.precio_actual > previo ? 'cp-sube' : 'cp-baja');
       const when = cell(fmtWhen(r.entrada), 'cp-when');
       if (r.entrada) when.title = new Date(r.entrada).toLocaleString('es-ES');
       tr.append(
@@ -1472,41 +1472,74 @@
 (() => {
 
   const { fmtUsd, fmtSignedUsd, fmtPct, fmtPrice, fmtWhen, failedLine } = window.cp;
+  dash.calc('total_paso_a_paso', {
+    inputs: ['operaciones', 'posiciones', 'resumen', 'senales'],
+    title: 'Tu total, operación a operación',
+    description: 'Cada operación cerrada, con lo ganado a precio medio de compra y el total ganado justo después. Las ventas seguidas de un mismo mercado (menos de un día entre ellas) van juntas.',
+    fn: (operaciones, posiciones, resumen, senales) => {
+      const clave = (x) => x.mercado + '|' + x.opcion, abiertas = new Set(posiciones.map(clave)), ahora = Date.parse(resumen[0]?.actualizado);
+      const cartera = new Map(), filas = [];
+      for (const o of operaciones.filter((o) => o.id !== 'ninguna' && o.mercado).sort((a, b) => a.fecha.localeCompare(b.fecha))) {
+        const k = clave(o), m = cartera.get(k) ?? { mercado: o.mercado, acciones: 0, coste: 0, ultima: null, fila: null };
+        cartera.set(k, m);
+        const n = Number(o.acciones) || 0, usd = Number(o.importe) || 0;
+        if (o.tipo === 'Compra') { m.acciones += n; m.coste += usd; m.ultima = o.fecha; m.fila = null; continue; }
+        const sale = Math.min(n, m.acciones), coste = m.acciones > 0 ? (m.coste * sale) / m.acciones : 0;
+        m.acciones -= sale; m.coste -= coste;
+        if (!m.fila || Date.parse(o.fecha) - Date.parse(m.fila.fecha) > 864e5) filas.push(m.fila = { id: k + '|' + o.fecha, mercado: o.mercado, acciones: 0, pagado: 0, cobrado: 0, formas: [] });
+        const f = m.fila, forma = o.tipo === 'Cobro' ? 'Cobrada' : o.origen === 'Manual' ? 'Vendida a mano' : 'Vendida por el bot';
+        f.fecha = o.fecha; f.acciones += sale; f.pagado += coste; f.cobrado += usd; f.queda = m.acciones > 0.05;
+        if (!f.formas.includes(forma)) f.formas.push(forma);
+      }
+      for (const [k, m] of cartera) {
+        if (!(m.acciones > 0.05) || abiertas.has(k) || !(ahora - Date.parse(m.ultima) > 6 * 36e5)) continue;
+        const cierre = senales.filter((x) => x.mercado === m.mercado && x.cierre && x.cierre > m.ultima && Date.parse(x.cierre) <= ahora).map((x) => x.cierre).sort().pop();
+        filas.push({ id: k + '|perdida', mercado: m.mercado, fecha: cierre ?? m.ultima, acciones: m.acciones, pagado: m.coste, cobrado: 0, formas: ['Perdida al resolverse'] });
+      }
+      filas.sort((a, b) => b.fecha.localeCompare(a.fecha));
+      let total = Number(resumen[0]?.ganancia_realizada) || 0;
+      return filas.map((f) => {
+        const resultado = f.cobrado - f.pagado, fila = { id: f.id, fecha: f.fecha, mercado: f.mercado, como: f.formas.join(' + ') + (f.queda ? ' (una parte)' : ''), precio_compra: f.acciones ? f.pagado / f.acciones : null, precio_salida: f.acciones ? f.cobrado / f.acciones : null, pagado: f.pagado, cobrado: f.cobrado, resultado, resultado_pct: f.pagado ? resultado / f.pagado : null, total };
+        total -= resultado;
+        return fila;
+      });
+    },
+  });
   dash.onData(() => {
-    const r = dash.data('resultado_mercado');
-    const body = document.querySelector('.js-res tbody');
-    const single = (fill) => { const tr = document.createElement('tr'); const td = document.createElement('td'); td.colSpan = 11; fill(td); tr.append(td); body.replaceChildren(tr); };
+    const r = dash.data('total_paso_a_paso'), g = dash.data('resumen');
+    const body = document.querySelector('.js-total tbody');
+    const single = (fill) => { const tr = document.createElement('tr'); const td = document.createElement('td'); td.colSpan = 10; fill(td); tr.append(td); body.replaceChildren(tr); };
     if (r.status === 'error') { single(failedLine); return; }
     if (r.status !== 'ok') { single((td) => { td.className = 'dash-skeleton'; td.textContent = '—'; }); return; }
-    if (!r.data.length) { single((td) => { td.className = 'cp-empty'; td.textContent = 'Aún no hay operaciones.'; }); return; }
-    const rows = r.data.filter((x) => cp.desdeCorte(x.fecha_entrada)).sort((a, b) => String(a.fecha_entrada ?? '').localeCompare(String(b.fecha_entrada ?? '')));
-    if (!rows.length) { single((td) => { td.className = 'cp-empty'; td.textContent = `Ninguna operación ${cp.corteAhora().texto}.`; }); return; }
-    const day = (s) => (s ? new Date(s).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' }) : '');
-    body.replaceChildren(...rows.map((x) => {
+    const td = (text, cls) => { const c = document.createElement('td'); if (cls) c.className = cls; c.textContent = text; return c; };
+    const tono = (v) => 'num' + (v > 0.004 ? ' up' : v < -0.004 ? ' down' : '');
+    const rows = r.data.filter((x) => cp.desdeCorte(x.fecha)).map((x) => {
       const tr = document.createElement('tr');
-      tr.dataset.key = x.mercado;
-      const td = (text, cls) => { const c = document.createElement('td'); if (cls) c.className = cls; c.textContent = text; return c; };
-      const state = document.createElement('td');
-      const chip = document.createElement('span');
-      chip.className = 'cp-chip' + (x.estado === 'Cerrada' ? '' : ' yes');
-      chip.textContent = x.estado;
-      state.append(chip);
-      const cls = 'num' + (x.resultado == null ? '' : x.resultado > 0.004 ? ' up' : x.resultado < -0.004 ? ' down' : '');
+      tr.dataset.key = x.id;
       tr.append(
-        td(x.fecha_entrada ? fmtWhen(x.fecha_entrada) : '—', 'cp-when'),
+        td(fmtWhen(x.fecha), 'cp-when'),
         td(x.mercado, 'cp-market'),
-        td(x.entrada ?? '—'),
-        td(x.salida ? (x.fecha_salida ? `${x.salida} · ${day(x.fecha_salida)}` : x.salida) : '—'),
-        state,
-        td(fmtPrice(x.precio_compra), 'num'),
-        td(fmtPrice(x.precio_venta), 'num'),
+        td(x.como, 'opt-col'),
+        td(fmtPrice(x.precio_compra), 'num opt-col'),
+        td(fmtPrice(x.precio_salida), 'num opt-col'),
         td(fmtUsd(x.pagado), 'num opt-col'),
-        td(x.cobrado ? fmtUsd(x.cobrado) : '—', 'num opt-col'),
-        td(x.resultado == null ? '—' : fmtSignedUsd(x.resultado), cls),
-        td(x.resultado_pct == null ? '—' : fmtPct(x.resultado_pct), cls),
+        td(fmtUsd(x.cobrado), 'num opt-col'),
+        td(x.resultado_pct == null ? '—' : fmtPct(x.resultado_pct), tono(x.resultado)),
+        td(fmtSignedUsd(x.resultado), tono(x.resultado) + ' cp-gano'),
+        td(fmtSignedUsd(x.total), tono(x.total) + ' cp-queda'),
       );
       return tr;
-    }));
+    });
+    const a = g.status === 'ok' ? g.data[0] : null;
+    if (a?.posiciones) {
+      const tr = document.createElement('tr'), que = td(`${a.posiciones} ${a.posiciones === 1 ? 'posición abierta' : 'posiciones abiertas'}, sin cerrar`, 'cp-market');
+      tr.className = 'cp-ahora'; tr.dataset.key = 'abiertas';
+      tr.append(td('Ahora', 'cp-when'), que, td('Siguen abiertas', 'opt-col'), td('—', 'num opt-col'), td('—', 'num opt-col'), td(fmtUsd(a.invertido), 'num opt-col'), td('—', 'num opt-col'),
+        td(fmtPct(a.beneficio_pct), tono(a.ganancia_abierta)), td(fmtSignedUsd(a.ganancia_abierta), tono(a.ganancia_abierta) + ' cp-gano'), td(fmtSignedUsd(a.ganancia_total), tono(a.ganancia_total) + ' cp-queda'));
+      rows.unshift(tr);
+    }
+    if (!rows.length) { single((c) => { c.className = 'cp-empty'; c.textContent = `Ninguna operación ${cp.corteAhora().texto}.`; }); return; }
+    body.replaceChildren(...rows);
   });
 })();
 (() => {
@@ -1549,41 +1582,6 @@
         td(fmtPrice(r.precio_medio), 'num'),
         td(slip == null ? '—' : same ? 'igual' : fmtPct(slip), 'num opt-col' + (same ? '' : slip > 0 ? ' down' : ' up')),
         state,
-      );
-      return tr;
-    }));
-  });
-})();
-(() => {
-
-  const { fmtUsd, fmtPrice, fmtShares, fmtWhen, failedLine } = window.cp;
-  dash.onData(() => {
-    const o = dash.data('operaciones');
-    const table = document.querySelector('.js-ops');
-    const body = table.querySelector('tbody');
-    const single = (node) => { const tr = document.createElement('tr'); const td = document.createElement('td'); td.colSpan = 7; node(td); tr.append(td); body.replaceChildren(tr); };
-    if (o.status === 'error') { single(failedLine); return; }
-    if (o.status !== 'ok') { single((td) => { td.className = 'dash-skeleton'; td.textContent = '—'; }); return; }
-    const data = o.data.filter((r) => r.id !== 'ninguna' && cp.desdeCorte(r.fecha));
-    if (!data.length) { single((td) => { td.className = 'cp-empty'; td.textContent = `Ninguna operación ${cp.corteAhora().texto}.`; }); return; }
-    const rows = [...data].sort((a, b) => new Date(b.fecha) - new Date(a.fecha));
-    body.replaceChildren(...rows.map((r) => {
-      const tr = document.createElement('tr');
-      tr.dataset.key = r.id;
-      const td = (text, cls) => { const c = document.createElement('td'); if (cls) c.className = cls; c.textContent = text; return c; };
-      const type = document.createElement('td');
-      const chip = document.createElement('span');
-      chip.className = 'cp-chip ' + (r.tipo === 'Compra' ? 'yes' : r.tipo === 'Venta' ? 'no' : '');
-      chip.textContent = r.tipo;
-      type.append(chip);
-      tr.append(
-        td(fmtWhen(r.fecha), 'cp-when'),
-        type,
-        td(r.mercado, 'cp-market'),
-        td(r.opcion, 'opt-col'),
-        td(fmtShares(r.acciones), 'num opt-col'),
-        td(fmtPrice(r.precio), 'num'),
-        td(fmtUsd(r.importe), 'num'),
       );
       return tr;
     }));
