@@ -423,15 +423,24 @@
     [t0, t1].forEach((t, i) => S('text', { x: X(t), y: h + 15, 'text-anchor': i ? 'end' : 'start', class: 'num', text: day(t) }, s));
   }
   const when = (t) => new Date(t).toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-  on(() => {
+  let encima = false, debe = false, espera;
+  const suelta = () => { encima = false; if (debe) { debe = false; pinta(); } };
+  document.querySelectorAll('.js-curva').forEach((box) => {
+    for (const ev of ['pointerenter', 'pointerdown']) box.addEventListener(ev, () => { clearTimeout(espera); encima = true; });
+    for (const ev of ['pointerleave', 'pointercancel']) box.addEventListener(ev, (e) => { clearTimeout(espera); if (e.pointerType === 'mouse') suelta(); else espera = setTimeout(suelta, 6000); });
+  });
+  function pinta() {
     const m = modo(), src = dash.data(m === 'papel' ? 'senales' : 'historial'), ep = dash.data('epocas'), ops = dash.data('operaciones'), sen = dash.data('senales'), res = dash.data('reloj');
+    const ya = m === 'dinero' ? dash.data('resumen') : null;
     const c = corteAhora();
     let points = [], nota = '';
     if (src.status === 'ok' && m === 'dinero') {
       points = src.data.map((h) => ({ t: Date.parse(h.fecha), v: Number(h.ganancia), cerr: Number(h.realizada) })).filter((p) => p.t && Number.isFinite(p.v)).sort((a, b) => a.t - b.t);
       const first = ops.status === 'ok' ? Math.min(...ops.data.filter((o) => o.fecha).map((o) => Date.parse(o.fecha))) : NaN;
       if (points.length && first < points[0].t) points.unshift({ t: first, v: 0, cerr: 0, inicio: true });
-      nota = 'Hora a hora, en dólares: lo ganado en las cerradas más lo que van ganando las abiertas; los depósitos y las retiradas no cuentan.';
+      const v = ya.status === 'ok' ? ya.data[0]?.ganancia_total : null;
+      if (points.length && Number.isFinite(v)) points.push({ t: Math.max(Date.now(), points[points.length - 1].t + 1), v, cerr: Number(ya.data[0].ganancia_realizada), vivo: true });
+      nota = 'Hora a hora, en dólares, y el último punto es el de ahora mismo, el mismo total que en Resultados: lo ganado en las cerradas más lo que van ganando las abiertas; los depósitos y las retiradas no cuentan.';
       if (sen.status === 'ok' && res.status === 'ok') {
         const bot = sen.data.reduce((a, r) => a + (r.ganancia_usd || 0), 0);
         const pos = dash.data('posiciones'), tengo = pos.status === 'ok' ? new Set(pos.data.map((p) => String(p.num))) : null;
@@ -462,17 +471,21 @@
       if (src.status === 'error') { failedLine(box); return; }
       if (src.status !== 'ok') { box.replaceChildren(); return; }
       if (points.length < 2) { emptyLine(box, 'Aún no hay dos puntos para dibujar la curva.'); return; }
+      const firma = [m, c.desde, c.epoca?.id, src.data.length, ep.status, ops.status, box.clientWidth].join('|');
+      if (firma === box.dataset.firma && (encima || box.contains(document.activeElement))) { debe = true; return; }
+      box.dataset.firma = firma;
       drawEpochCurve(box, {
         points, active: c.epoca?.id, fmt: usd,
         label: m === 'papel' ? 'Lo que habría salido en papel con 100 $ en cada REAL, con los cambios de reglas marcados' : 'Total ganado en dólares con el tiempo, con los cambios de reglas marcados',
         flags: ep.status === 'ok' ? ep.data.map((e) => ({ id: e.id, n: e.numero, t: Date.parse(e.fecha), label: e.texto, donde: e.donde === 'los dos' ? 'los dos bots' : e.donde, aprobo: e.aprobo })) : [],
         tip: m === 'papel'
           ? (p) => [when(p.t), `En papel: ${usd(p.v)} con ${p.n} REAL cerradas${p.ab ? ` y ${p.ab} abiertas (${usd(p.hoy)})` : ''}`, p.r ? `#${p.r.num} ${p.r.mercado}: ${pct(p.r.papel_pct, 1)}` : '']
-          : (p) => [when(p.t) + (p.inicio ? ' · primera operación' : ''), `Total ganado: ${fmtSignedUsd(p.v)}`, `Cerradas ${fmtSignedUsd(p.cerr)} · abiertas ${fmtSignedUsd(p.v - p.cerr)}`],
+          : (p) => [p.vivo ? 'Ahora mismo' : when(p.t) + (p.inicio ? ' · primera operación' : ''), `Total ganado: ${fmtSignedUsd(p.v)}`, `Cerradas ${fmtSignedUsd(p.cerr)} · abiertas ${fmtSignedUsd(p.v - p.cerr)}`],
         onPick: (id) => dash.setParams({ epoca: id }),
       });
     });
-  });
+  }
+  on(pinta);
 })();
 (() => {
 
@@ -590,7 +603,7 @@
         return [{ ...out, resultado_texto: hay ? cp.pct(cp.median(v), 1) : '—', resultado_nota: hay ? cp.resumenPct(v) : `Van ${v.length} cerradas: hacen falta 5 para dar una mediana`, tono: hay ? cp.median(v) : 0 }];
       }
       const g = ganancia[0], t = g.ganancia_total;
-      return [{ ...out, resultado_texto: cp.fmtSignedUsd(corto ? t : t / dias), resultado_nota: `${cp.fmtSignedUsd(t)} ${enDias}: ${cp.fmtSignedUsd(g.ganancia_realizada)} en cerradas y ${cp.fmtSignedUsd(g.ganancia_abierta)} en abiertas`, tono: t }];
+      return [{ ...out, resultado_texto: cp.fmtSignedUsd(corto ? t : t / dias), resultado_nota: `${cp.fmtSignedUsd(t)} ${c.desde ? `con lo comprado ${enDias}` : enDias}: ${cp.fmtSignedUsd(g.ganancia_realizada)} en cerradas y ${cp.fmtSignedUsd(g.ganancia_abierta)} en abiertas${c.desde ? '. Lo comprado antes no entra aquí, pero sí en la curva' : ''}`, tono: t }];
     },
   });
   dash.onData(() => {
