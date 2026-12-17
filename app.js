@@ -72,8 +72,8 @@
     b.textContent = title;
     tipEl.replaceChildren(b, ...lines.filter(Boolean).map((t) => Object.assign(document.createElement('div'), { textContent: t })));
     tipEl.hidden = false;
-    const box = root.getBoundingClientRect(), w = tipEl.offsetWidth, h = tipEl.offsetHeight;
-    const x = e.clientX - box.left, y = e.clientY - box.top;
+    const caja = tipEl.parentElement, box = caja.getBoundingClientRect(), w = tipEl.offsetWidth, h = tipEl.offsetHeight;
+    const x = e.clientX - box.left, y = e.clientY - box.top + caja.scrollTop;
     tipEl.style.left = Math.max(0, Math.min(x + 12, box.width - w)) + 'px';
     tipEl.style.top = (e.clientY + 16 + h > innerHeight ? y - h - 10 : y + 16) + 'px';
   }
@@ -135,7 +135,13 @@
     return c;
   }
   const hace = (t) => { const s = Math.max(0, (Date.now() - t) / 1000); return s < 5 ? 'ahora mismo' : s < 60 ? `hace ${Math.floor(s)} s` : s < 3600 ? `hace ${Math.floor(s / 60)} min` : s < 86400 ? `hace ${Math.floor(s / 3600)} h` : `hace ${Math.floor(s / 86400)} d`; };
-  window.cp = { filas, celda, hace, fmtUsd, fmtSignedUsd, fmtPct, fmtPrice, fmtShares, fmtWhen, tone, failedLine, emptyLine, int, dec, usd, pct, share, day, lin, linePath, mean, median, bootInterval, resumenPct, S, svgFor, showTip, hideTip, tip, pick, corte, corteAhora, desdeCorte, modo, estado, on,
+  function abre(mercado, cual) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'cp-abre'; b.textContent = mercado; b.title = 'Ver su historia';
+    b.addEventListener('click', () => window.cp.historia(mercado, cual));
+    return b;
+  }
+  window.cp = { filas, celda, abre, hace, fmtUsd, fmtSignedUsd, fmtPct, fmtPrice, fmtShares, fmtWhen, tone, failedLine, emptyLine, int, dec, usd, pct, share, day, lin, linePath, mean, median, bootInterval, resumenPct, S, svgFor, showTip, hideTip, tip, pick, corte, corteAhora, desdeCorte, modo, estado, on,
     sort: { key: 'entrada', dir: -1 } };
   root.style.setProperty('--cp-inv', dash.colors[0]);
   const TABS = ['resultados', 'optimizacion'];
@@ -275,32 +281,44 @@
     for (; d.getTime() < t1; d.setDate(d.getDate() + dias)) out.push(d.getTime());
     return out;
   }
-  function dibuja(el, pts, sube) {
-    const h = el.clientWidth < 560 ? 220 : 300, { s, w } = svgFor(el, h, 'Total ganado con el tiempo, en dólares');
-    const t0 = pts[0].t, t1 = pts[pts.length - 1].t, vs = pts.map((p) => p.v), a = Math.min(...vs), b = Math.max(...vs), aire = Math.max((b - a) * 0.12, 2);
-    const X = lin(t0, t1, 0, w - 8), pie = h - 24, lo = a - aire, hi = b + aire, Y = lin(lo, hi, pie, 14), color = sube ? 'var(--up)' : 'var(--down)';
-    const g = S('linearGradient', { id: 'cp-luz', x1: 0, x2: 0, y1: 0, y2: 1 }, S('defs', {}, s));
-    for (const [o, n] of [[0, 0.2], [1, 0]]) { const p = S('stop', { offset: o }, g); p.style.stopColor = color; p.style.stopOpacity = n; }
-    const rayas = alturas(lo, hi);
-    for (const v of rayas) S('line', { x1: 0, x2: w, y1: Y(v), y2: Y(v), stroke: v === 0 ? 'var(--axis)' : 'var(--cds-chart-grid)' }, s);
-    const d = linePath(pts.map((p) => [X(p.t), Y(p.v)]));
-    S('path', { d: `${d}L${X(t1)},${pie}L0,${pie}Z`, fill: 'url(#cp-luz)' }, s);
-    S('path', { d, fill: 'none', stroke: color, 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }, s);
-    for (const v of rayas) S('text', { x: 0, y: Y(v) - 5, class: 'num halo', text: v === 0 ? '0 $' : usd(v) }, s);
-    const largo = t1 - t0 > 300 * 864e5;
-    for (const t of fechas(t0, t1, Math.max(2, Math.floor(w / 110)))) { const x = X(t); if (x > 20 && x < w - 24) S('text', { x, y: h - 4, 'text-anchor': 'middle', class: 'num', text: largo ? MES(t) : day(t) }, s); }
-    const u = pts[pts.length - 1];
+  let UID = 0;
+  function dibuja(el, pts) {
+    const movil = el.clientWidth < 560, h = movil ? 230 : 310, { s, w } = svgFor(el, h, 'Total ganado con el tiempo, en dólares'), id = 'luz' + (++UID);
+    const t0 = pts[0].t, t1 = pts[pts.length - 1].t, u = pts[pts.length - 1], vs = pts.map((p) => p.v), a = Math.min(0, ...vs), b = Math.max(0, ...vs), aire = Math.max((b - a) * 0.08, 2);
+    const L = movil ? 50 : 60, D = movil ? 10 : 84, pie = h - 26, lo = a - (a < 0 ? aire : 0), hi = b + (b > 0 ? aire : 0), X = lin(t0, t1, L, w - D), Y = lin(lo, hi, pie, 12), y0 = Y(0);
+    const largo = t1 - t0 > 300 * 864e5, color = u.v >= 0 ? 'var(--up)' : 'var(--down)';
+    for (const t of fechas(t0, t1, Math.max(2, Math.floor((w - L - D) / 120)))) {
+      const x = X(t);
+      if (x < L + 24 || x > w - D - 20) continue;
+      S('line', { x1: x, x2: x, y1: 12, y2: pie, stroke: 'var(--cds-chart-grid)', 'stroke-dasharray': '2 4' }, s);
+      S('text', { x, y: h - 6, 'text-anchor': 'middle', class: 'num', text: largo ? MES(t) : day(t) }, s);
+    }
+    for (const v of alturas(lo, hi)) {
+      if (v !== 0 && Math.abs(Y(v) - y0) < 14) continue;
+      if (v !== 0) S('line', { x1: L, x2: w - D, y1: Y(v), y2: Y(v), stroke: 'var(--cds-chart-grid)', 'stroke-dasharray': '2 4' }, s);
+      const n = S('text', { x: L - 10, y: Y(v) + 4, 'text-anchor': 'end', class: 'num', text: v === 0 ? '0 $' : usd(v) }, s);
+      if (v === 0) { n.style.fill = 'var(--ink)'; n.style.fontWeight = 600; }
+    }
+    const defs = S('defs', {}, s), d = linePath(pts.map((p) => [X(p.t), Y(p.v)]));
+    for (const [k, y, alto, c] of [['a', 0, y0, 'var(--up)'], ['b', y0, h - y0, 'var(--down)']]) {
+      S('rect', { x: 0, y, width: w, height: Math.max(0, alto) }, S('clipPath', { id: id + k }, defs));
+      const g = S('g', { 'clip-path': `url(#${id}${k})` }, s);
+      S('path', { d: `${d}L${X(t1)},${y0}L${X(t0)},${y0}Z`, fill: c, 'fill-opacity': 0.09 }, g);
+      S('path', { d, fill: 'none', stroke: c, 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }, g);
+    }
+    S('line', { x1: L, x2: w - D, y1: y0, y2: y0, stroke: 'var(--ink2)', 'stroke-width': 1 }, s);
     S('circle', { cx: X(u.t), cy: Y(u.v), r: 8, fill: color, class: 'ahora' }, s);
     S('circle', { cx: X(u.t), cy: Y(u.v), r: 4, fill: color, stroke: 'var(--bg)', 'stroke-width': 1.5 }, s);
-    const raya = S('line', { y1: 0, y2: pie, stroke: 'var(--axis)', visibility: 'hidden' }, s), punto = S('circle', { r: 4, fill: color, stroke: 'var(--bg)', 'stroke-width': 2, visibility: 'hidden' }, s);
+    if (!movil) { const n = S('text', { x: X(u.t) + 12, y: Y(u.v) + 4, class: 'num', text: usd(u.v) }, s); n.style.fill = color; n.style.fontWeight = 600; }
+    const raya = S('line', { y1: 0, y2: pie, stroke: 'var(--axis)', visibility: 'hidden' }, s), punto = S('circle', { r: 4, stroke: 'var(--bg)', 'stroke-width': 2, visibility: 'hidden' }, s);
     const zona = S('rect', { x: 0, y: 0, width: w, height: h, fill: 'transparent' }, s);
     s.style.touchAction = 'pan-y';
     const mueve = (e) => {
-      const t = t0 + ((e.clientX - s.getBoundingClientRect().left) / (w - 8)) * (t1 - t0);
+      const t = lin(L, w - D, t0, t1)(e.clientX - s.getBoundingClientRect().left);
       let i = 0, j = pts.length - 1;
       while (j - i > 1) { const m = (i + j) >> 1; if (pts[m].t <= t) i = m; else j = m; }
       const p = t - pts[i].t < pts[j].t - t ? pts[i] : pts[j];
-      raya.setAttribute('x1', X(p.t)); raya.setAttribute('x2', X(p.t)); punto.setAttribute('cx', X(p.t)); punto.setAttribute('cy', Y(p.v));
+      raya.setAttribute('x1', X(p.t)); raya.setAttribute('x2', X(p.t)); punto.setAttribute('cx', X(p.t)); punto.setAttribute('cy', Y(p.v)); punto.style.fill = p.v >= 0 ? 'var(--up)' : 'var(--down)';
       for (const q of [raya, punto]) q.setAttribute('visibility', 'visible');
       showTip(e, fmtSignedUsd(p.v), p.ahora ? 'ahora' : new Date(p.t).toLocaleString('es-ES', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }));
       mirando = true;
@@ -330,7 +348,7 @@
     nota.className = 'cp-globo'; nota.textContent = `Todo, desde el ${day(todo[0].t)}`;
     chips.replaceChildren(chip('Hoy', hoy), c.epoca ? chip(`Desde el cambio ${c.epoca.numero}`, va) : c.desde ? chip(c.nombre, va) : nota);
     if (mirando) { pendiente = true; return; }
-    dibuja(box, pts, va >= 0);
+    dibuja(box, pts);
   }
   on(pinta);
   dash.onData(() => {
@@ -1409,9 +1427,7 @@
       const tr = document.createElement('tr');
       tr.dataset.key = r.id;
       const t = tone(r.beneficio), color = t === 'flat' ? '' : ' ' + t;
-      let nombre = r.mercado;
-      if (r.enlace) { nombre = document.createElement('a'); nombre.href = r.enlace; nombre.target = '_blank'; nombre.rel = 'noopener'; nombre.textContent = r.mercado; }
-      const market = celda(nombre, '-', 'cp-market'), chip = document.createElement('span'), op = String(r.opcion).toLowerCase();
+      const market = celda(cp.abre(r.mercado), '-', 'cp-market'), chip = document.createElement('span'), op = String(r.opcion).toLowerCase();
       chip.className = 'cp-chip ' + (op === 'yes' ? 'yes' : op === 'no' ? 'no' : ''); chip.textContent = r.opcion;
       market.querySelector('small').replaceChildren(chip, `${r.num ? ' · #' + r.num : ''}${r.entrada ? ' · desde el ' + day(r.entrada) : ''}`);
       const now = celda(fmtPrice(r.precio_actual), ' ', 'num' + color), cuando = now.querySelector('small');
@@ -1486,7 +1502,7 @@
     const rows = r.data.filter((x) => cp.desdeCorte(x.fecha)).map((x) => {
       const tr = document.createElement('tr');
       tr.dataset.key = x.id;
-      const m = celda(x.mercado, `${x.como} · ${fmtPrice(x.precio_compra)} → ${fmtPrice(x.precio_salida)} · ${fmtUsd(x.pagado)} → ${fmtUsd(x.cobrado)}`, 'cp-market');
+      const m = celda(cp.abre(x.mercado, { fecha: x.fecha }), `${x.como} · ${fmtPrice(x.precio_compra)} → ${fmtPrice(x.precio_salida)} · ${fmtUsd(x.pagado)} → ${fmtUsd(x.cobrado)}`, 'cp-market');
       m.lastElementChild.prepend(Object.assign(document.createElement('span'), { className: 'solo-movil', textContent: fmtWhen(x.fecha) + ' · ' }));
       tr.append(
         td(fmtWhen(x.fecha), 'cp-when opt-col'),
@@ -1591,13 +1607,220 @@
       const g = r.ganancia_usd;
       const cls = 'num' + (g == null ? '' : g > 0.004 ? ' up' : g < -0.004 ? ' down' : '');
       tr.append(
-        celda(r.mercado ?? '', [`#${r.id}`, fmtWhen(r.fecha), r.tipo_texto ?? r.tipo, r.confianza_texto].filter(Boolean).join(' · '), 'cp-market'),
+        celda(r.entro_usd == null ? r.mercado ?? '' : cp.abre(r.mercado, { id: r.id }), [`#${r.id}`, fmtWhen(r.fecha), r.tipo_texto ?? r.tipo, r.confianza_texto].filter(Boolean).join(' · '), 'cp-market'),
         celda(r.dinero_texto ?? '❔', r.dinero === 'con_dinero' ? AHORA[r.ahora] : r.motivo),
         celda(r.entro_usd == null ? '—' : fmtUsd(r.entro_usd), r.previsto_usd == null ? '' : `tocaba ${fmtUsd(r.previsto_usd)}`, 'num opt-col'),
         td(g == null ? '—' : fmtSignedUsd(g), cls + ' cp-gano'),
       );
       return tr;
     }));
+  });
+})();
+(() => {
+
+  const { S, svgFor, lin, linePath, showTip, hideTip, fmtUsd, fmtSignedUsd, fmtPct, fmtPrice, fmtShares, fmtWhen, tone, int, dec, day } = window.cp;
+  const hoja = document.getElementById('historia'), globo = document.getElementById('tip');
+  const el = (tag, cls, ...hijos) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...hijos.filter((h) => h != null && h !== '')); return e; };
+  const puntos100 = (v) => int(100 * v) + ' %';
+  let abierta = null, porqueAbierto = false, encima = false, pendiente = false;
+  function junta({ mercado, id, fecha }) {
+    const lee = (n) => { const d = dash.data(n); return d.status === 'ok' ? d.data : []; };
+    const suyas = lee('vidas').filter((v) => v.mercado === mercado).sort((a, b) => a.fecha.localeCompare(b.fecha));
+    const entradas = [];
+    for (const o of lee('operaciones').filter((o) => o.mercado === mercado).sort((a, b) => a.fecha.localeCompare(b.fecha))) {
+      const n = Number(o.acciones) || 0, usd = Number(o.importe) || 0;
+      let e = entradas[entradas.length - 1];
+      if (!e || (o.tipo === 'Compra' && e.compradas - e.vendidas < Math.max(0.5, 0.005 * e.compradas))) entradas.push(e = { compradas: 0, vendidas: 0, pagado: 0, cobrado: 0, pasos: [] });
+      if (o.tipo === 'Compra') { e.compradas += n; e.pagado += usd; } else { e.vendidas += n; e.cobrado += usd; }
+      const u = e.pasos[e.pasos.length - 1];
+      if (u && u.tipo === o.tipo && u.origen === o.origen && Date.parse(o.fecha) - Date.parse(u.fin) < 36e5) { u.acciones += n; u.usd += usd; u.fin = o.fecha; }
+      else e.pasos.push({ tipo: o.tipo, origen: o.origen, fecha: o.fecha, fin: o.fecha, acciones: n, usd });
+    }
+    const cerca = (v, e) => Math.abs(Date.parse(v.fecha) - Date.parse(e.pasos[0].fecha)) < 10 * 60e3;
+    let vida = suyas.find((v) => v.id === Number(id)) ?? null, e;
+    if (vida) e = entradas.find((x) => cerca(vida, x));
+    else {
+      e = entradas.filter((x) => !fecha || x.pasos[0].fecha <= fecha).pop();
+      vida = e ? suyas.find((v) => cerca(v, e)) ?? null : suyas.filter((v) => !fecha || v.fecha <= fecha).pop() ?? null;
+    }
+    const pos = !e || e === entradas[entradas.length - 1] ? lee('posiciones').find((p) => p.mercado === mercado) ?? null : null;
+    if (!e) return { mercado, vida, pasos: [], pos, pagado: vida?.entro_usd ?? 0, cobrado: 0, compradas: 0, vendidas: 0, resultado: vida?.ganancia_usd ?? null, entrada: vida?.precio ?? null };
+    return { mercado, vida, pos, ...e, resultado: e.cobrado + (pos ? pos.valor : 0) - e.pagado, entrada: e.compradas ? e.pagado / e.compradas : null };
+  }
+  function tramo(h) {
+    const t0 = Date.parse(h.vida.fecha), ultima = h.pos ? null : h.pasos.filter((x) => x.tipo !== 'Compra').pop(), fin = ultima ? Date.parse(ultima.fin) : Infinity;
+    return h.vida.camino.map(([m, v]) => ({ t: t0 + m * 6e4, v })).filter((q) => q.t < fin);
+  }
+  function grafica(caja, h) {
+    const t0 = Date.parse(h.vida.fecha), pts = tramo(h), salidas = h.pasos.filter((x) => x.tipo !== 'Compra' && x.acciones > 0);
+    const ultima = salidas[salidas.length - 1];
+    if (h.pos?.precio_actual != null) pts.push({ t: Math.max(Date.now(), (pts[pts.length - 1]?.t ?? t0) + 1), v: h.pos.precio_actual, ahora: true });
+    else if (ultima) pts.push({ t: Date.parse(ultima.fin), v: ultima.usd / ultima.acciones });
+    if (pts.length < 2) { caja.remove(); return; }
+    const alto = 200, estrecha = hoja.clientWidth < 560, { s, w } = svgFor(caja, alto, 'Precio desde la compra', Math.max(260, hoja.clientWidth - (estrecha ? 32 : 64)));
+    const refs = [['Compra', h.entrada], ['Opus', h.vida.prob]].filter(([, v]) => v != null), vs = [...pts.map((p) => p.v), ...refs.map(([, v]) => v)];
+    const lo = Math.min(...vs), hi = Math.max(...vs), aire = Math.max((hi - lo) * 0.1, 0.01), pie = alto - 22, D = 82;
+    const X = lin(pts[0].t, pts[pts.length - 1].t, 6, w - D), Y = lin(Math.max(0, lo - aire), Math.min(1, hi + aire), pie, 10), fin = pts[pts.length - 1];
+    const color = fin.v >= (h.entrada ?? fin.v) ? 'var(--up)' : 'var(--down)';
+    const rot = [...refs.map(([n, v]) => ({ y: Y(v), texto: `${n} ${dec(v, 2)}`, gris: true })), { y: Y(fin.v), texto: `${fin.ahora ? 'Ahora' : 'Salida'} ${dec(fin.v, 2)}` }].sort((a, b) => a.y - b.y);
+    rot.forEach((q, i) => { q.ty = Math.max(q.y + 4, i ? rot[i - 1].ty + 15 : 10); });
+    for (let i = rot.length - 1, tope = pie + 4; i >= 0; i--) { rot[i].ty = Math.min(rot[i].ty, tope); tope = rot[i].ty - 15; }
+    for (const [n, v] of refs) S('line', { x1: 6, x2: w - D + 4, y1: Y(v), y2: Y(v), stroke: n === 'Opus' ? 'var(--c1)' : 'var(--axis)', 'stroke-dasharray': n === 'Opus' ? '2 4' : '6 4' }, s);
+    S('path', { d: linePath(pts.map((p) => [X(p.t), Y(p.v)])), fill: 'none', stroke: color, 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }, s);
+    for (const q of rot) S('text', { x: w - D + 12, y: q.ty, class: q.gris ? 'num' : 'lb num', text: q.texto }, s);
+    if (h.entrada != null) S('circle', { cx: X(pts[0].t), cy: Y(h.entrada), r: 4, fill: 'var(--bg)', stroke: 'var(--ink)', 'stroke-width': 1.5 }, s);
+    S('circle', { cx: X(fin.t), cy: Y(fin.v), r: 5, fill: color, stroke: 'var(--bg)', 'stroke-width': 1.5 }, s);
+    const corto = fin.t - pts[0].t < 36e5 * 30, pon = (t) => (corto ? fmtWhen(t) : day(t));
+    S('text', { x: 0, y: alto - 4, class: 'num', text: pon(pts[0].t) }, s);
+    S('text', { x: w - D + 6, y: alto - 4, 'text-anchor': 'end', class: 'num', text: fin.ahora ? 'ahora' : pon(fin.t) }, s);
+    const punto = S('circle', { r: 4, fill: color, stroke: 'var(--bg)', 'stroke-width': 2, visibility: 'hidden' }, s), zona = S('rect', { x: 0, y: 0, width: w, height: alto, fill: 'transparent' }, s);
+    s.style.touchAction = 'pan-y';
+    const mueve = (e) => {
+      const t = lin(6, w - D, pts[0].t, fin.t)(e.clientX - s.getBoundingClientRect().left), p = pts.reduce((a, b) => (Math.abs(b.t - t) < Math.abs(a.t - t) ? b : a));
+      punto.setAttribute('cx', X(p.t)); punto.setAttribute('cy', Y(p.v)); punto.setAttribute('visibility', 'visible');
+      showTip(e, fmtPrice(p.v), p.ahora ? 'ahora' : fmtWhen(p.t), h.entrada ? `${fmtPct(p.v / h.entrada - 1)} desde la compra` : null);
+      encima = true;
+    };
+    const deja = () => { hideTip(); encima = false; punto.setAttribute('visibility', 'hidden'); if (pendiente) { pendiente = false; pinta(); } };
+    for (const ev of ['pointerenter', 'pointermove', 'pointerdown']) zona.addEventListener(ev, mueve);
+    for (const ev of ['pointerleave', 'pointercancel']) zona.addEventListener(ev, deja);
+  }
+  const paso = (cuando, que, color, ...resto) => { const li = el('li', '', el('span', 'cuando', cuando), el('span', 'que', que), ...resto); if (color) li.style.setProperty('--punto', color); return li; };
+  const p = (texto, cls) => el('p', cls, texto);
+  const queFue = (x) => (x.tipo === 'Cobro' ? 'Cobrada al resolverse el mercado' : x.origen === 'Manual' ? 'La vendiste tú' : 'La vendió el bot');
+  function pinta() {
+    if (!abierta || !hoja.open) return;
+    if (encima) { pendiente = true; return; }
+    const h = junta(abierta), v = h.vida, pasos = [], opcion = h.pos?.opcion;
+    if (v) {
+      const t = Date.parse(v.fecha), cita = v.titular ? el('blockquote', '', v.titular) : null;
+      if (cita) cita.dir = 'auto';
+      pasos.push(paso(`${fmtWhen(t - (v.tardo_s ?? 0) * 1000)}${v.canal ? ' · @' + v.canal : ''}`, 'La noticia', null, cita, v.novedad ? p(`Lo nuevo, según Opus: ${v.novedad}`, 'tenue') : null));
+      const ventaja = v.prob != null && v.precio != null ? Math.round(100 * (v.prob - v.precio)) : null, det = v.porque ? el('details', 'cp-ayuda', el('summary', '', 'Por qué lo pensó'), p(v.porque)) : null;
+      if (det) { det.open = porqueAbierto; det.addEventListener('toggle', () => { porqueAbierto = det.open; }); }
+      pasos.push(paso(`${fmtWhen(v.fecha)}${v.tardo_s ? ` · ${v.tardo_s} s después` : ''}`, 'Opus la analizó', 'var(--c1)',
+        v.prob == null ? null : p(`Le dio un ${puntos100(v.prob)}${v.precio == null ? '' : ` y se vendía al ${puntos100(v.precio)}`}${ventaja > 0 ? `: ${ventaja} puntos de ventaja` : ''}. Confianza ${v.confianza}\u00a0de\u00a010.`), det));
+    }
+    const compras = h.pasos.filter((x) => x.tipo === 'Compra'), salidas = h.pasos.filter((x) => x.tipo !== 'Compra');
+    const precio = (x) => (x.acciones ? x.usd / x.acciones : null);
+    for (const x of compras) pasos.push(paso(fmtWhen(x.fecha), x.origen === 'Manual' ? 'Compraste tú' : 'Compró el bot', null, p(`${fmtUsd(x.usd)} a ${fmtPrice(precio(x))}`), p(`${fmtShares(x.acciones)} acciones: si sale, se cobran ${fmtUsd(x.acciones)}`, 'tenue')));
+    if (!compras.length && v?.entro_usd) pasos.push(paso(fmtWhen(v.fecha), 'Compró el bot', null, p(`${fmtUsd(v.entro_usd)}${v.precio ? `, a ${fmtPrice(v.precio)} más o menos` : ''}`)));
+    const cam = v ? tramo(h) : [];
+    if (cam.length > 2) {
+      const alto = cam.reduce((a, b) => (b.v > a.v ? b : a)), bajo = cam.reduce((a, b) => (b.v < a.v ? b : a));
+      pasos.push(paso(h.pos ? 'desde entonces' : 'mientras la tuviste', 'Cómo se movió', 'var(--axis)', p(`Lo más alto, ${fmtPrice(alto.v)} (${fmtWhen(alto.t)}). Lo más bajo, ${fmtPrice(bajo.v)} (${fmtWhen(bajo.t)}).`)));
+    }
+    const tono = h.resultado > 0 ? 'var(--up)' : 'var(--down)';
+    salidas.forEach((x, i) => {
+      const bot = x.tipo === 'Venta' && x.origen !== 'Manual', cuando = Date.parse(x.fecha);
+      const motivo = !bot || !v ? null : v.motivo && Math.abs(cuando - Date.parse(v.salida)) < 2 * 36e5 ? v.motivo : v.vender && cuando >= Date.parse(v.vender) - 6e4 ? 'Era su día de venta: no se había resuelto a tiempo.' : null;
+      pasos.push(paso(fmtWhen(x.fecha), queFue(x), i === salidas.length - 1 ? tono : null, p(`${fmtUsd(x.usd)}${x.tipo === 'Venta' ? ` a ${fmtPrice(precio(x))}` : ''}`), motivo ? p(motivo, 'tenue') : null));
+    });
+    if (!compras.length && !h.pos && v?.salida && v.ganancia_usd != null) pasos.push(paso(fmtWhen(v.salida), 'La vendió el bot', tono, p(fmtUsd(v.entro_usd + v.ganancia_usd)), v.motivo ? p(v.motivo, 'tenue') : null));
+    const quedan = h.compradas - h.vendidas > 0.05, resuelta = v?.acabo != null;
+    if (!h.pos && quedan && (resuelta ? v.acabo === 0 : !salidas.length)) pasos.push(paso(v?.salida ? fmtWhen(v.salida) : '', 'Se resolvió en contra', 'var(--down)', p('Lo que quedaba vale 0 $.')));
+    if (salidas.some((x) => x.tipo === 'Venta') && resuelta && !h.pos && !salidas.some((x) => x.tipo === 'Cobro') && !quedan) {
+      pasos.push(paso('después', v.acabo ? 'Al final salió' : 'Al final no salió', 'var(--axis)', p(v.acabo ? `Aguantando habrían sido ${fmtUsd(v.acabo * h.compradas)}, en vez de ${fmtUsd(h.cobrado)}.` : `Aguantando no se habría cobrado nada: la venta salvó ${fmtUsd(h.cobrado)}.`)));
+    }
+    if (h.pos) {
+      const cierre = h.pos.cierre_mercado ? new Date(h.pos.cierre_mercado + 'T12:00:00').toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' }) : null;
+      pasos.push(paso('ahora', h.pos.cobrable ? 'Resuelta: falta cobrarla' : 'La tienes', tono, p(`Vale ${fmtUsd(h.pos.valor)}, a ${fmtPrice(h.pos.precio_actual)}.`),
+        v?.vender ? p(`Se vende el ${day(v.vender)} si antes no se ha resuelto.`, 'tenue') : cierre ? p(`El mercado termina el ${cierre}.`, 'tenue') : null));
+    }
+    const cerrar = el('button', 'cp-cerrar', '×'); cerrar.type = 'button'; cerrar.setAttribute('aria-label', 'Cerrar'); cerrar.addEventListener('click', () => hoja.close());
+    const titulo = el('h2', '', h.mercado); titulo.id = 'historia-titulo';
+    const n = el('b', tone(h.resultado), h.resultado == null ? '—' : fmtSignedUsd(h.resultado));
+    const cabeza = el('div', 'cp-hoja-n', n, el('span', 'cp-sub', [h.pagado && h.resultado != null ? fmtPct(h.resultado / h.pagado) : null, h.pos ? 'abierta' : 'cerrada', opcion ? `opción ${opcion}` : null, v ? `#${v.id}` : null].filter(Boolean).join(' · ')));
+    const caja = el('div', 'cp-viz'), nota = p(v ? 'El precio es lo que pagaba el comprador en cada momento.' : dash.data('vidas').status === 'ok' ? 'De esta no hay noticia ni análisis guardados: solo las compras y las ventas.' : 'La noticia y el análisis aún no han llegado.', 'cp-note');
+    const dentro = el('div', 'cp-hoja-in', el('div', 'cp-hoja-head', titulo, cerrar), cabeza, caja, el('ol', 'cp-pasos', ...pasos), nota);
+    if (/^https:\/\//.test(h.pos?.enlace ?? '')) { const a = el('a', 'cp-note', 'Ver en Polymarket ↗'); a.href = h.pos.enlace; a.target = '_blank'; a.rel = 'noopener'; dentro.append(a); }
+    const foco = hoja.contains(document.activeElement);
+    hoja.replaceChildren(dentro, globo);
+    if (v) grafica(caja, h); else caja.remove();
+    if (foco) cerrar.focus();
+  }
+  window.cp.historia = (mercado, cual = {}) => {
+    abierta = { mercado, ...cual }; porqueAbierto = false; encima = false;
+    if (!hoja.open) { hideTip(); hoja.showModal(); try { history.pushState({ historia: 1 }, ''); } catch {  } }
+    pinta(); hoja.scrollTop = 0;
+  };
+  hoja.addEventListener('close', () => { abierta = null; encima = false; hideTip(); document.querySelector('.cp').append(globo); if (history.state?.historia) history.back(); });
+  addEventListener('popstate', () => { if (hoja.open) hoja.close(); });
+  hoja.addEventListener('click', (e) => { if (e.target === hoja && e.clientX < hoja.getBoundingClientRect().left) hoja.close(); });
+  dash.onData(() => { for (const n of ['vidas', 'operaciones', 'posiciones']) dash.data(n); pinta(); });
+})();
+(() => {
+
+  const { fmtUsd, fmtSignedUsd, fmtPct, fmtPrice, tone, hace, abre } = window.cp;
+  const caja = document.getElementById('visita'), RATO = 30 * 60e3, VER = innerWidth < 640 ? 3 : 5;
+  const lee = (k) => { try { return localStorage.getItem(k); } catch { return null; } }, guarda = (k, v) => { try { localStorage.setItem(k, v); } catch {  } };
+  let visita = { desde: Date.now() - 864e5, primera: true }, todas = false;
+  function entra() {
+    const visto = Number(lee('visto')), ahora = Date.now();
+    if (visto && ahora - visto > RATO) { guarda('visita', JSON.stringify({ desde: visto })); todas = false; }
+    else if (!visto) guarda('visita', JSON.stringify(visita));
+    try { const v = JSON.parse(lee('visita')); if (v?.desde > 0) visita = v; } catch {  }
+    guarda('visto', ahora);
+  }
+  entra();
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { entra(); pinta(); } else guarda('visto', Date.now()); });
+  setInterval(() => { if (document.visibilityState === 'visible') { entra(); pinta(); } }, 60e3);
+  const el = (tag, cls, ...hijos) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...hijos); return e; };
+  function pinta() {
+    const ops = dash.data('operaciones'), fin = dash.data('total_paso_a_paso'), hist = dash.data('historial'), r = dash.data('resumen');
+    if ([ops, fin, hist, r].some((d) => d.status !== 'ok') || visita.cerrada) { caja.hidden = true; return; }
+    const { desde } = visita, compras = new Map();
+    for (const o of ops.data) {
+      if (o.tipo !== 'Compra' || !o.mercado || !(Date.parse(o.fecha) > desde)) continue;
+      const c = compras.get(o.mercado) ?? { fecha: o.fecha, usd: 0, acciones: 0 };
+      c.usd += Number(o.importe) || 0; c.acciones += Number(o.acciones) || 0; if (o.fecha > c.fecha) c.fecha = o.fecha;
+      compras.set(o.mercado, c);
+    }
+    const que = (como) => (como.startsWith('Cobrada') ? 'Cobrada' : como.startsWith('Perdida') ? 'Perdida' : 'Vendida');
+    const lineas = [
+      ...[...compras].map(([mercado, c]) => ({ fecha: c.fecha, que: 'Comprada', mercado, n: fmtUsd(c.usd), debajo: `a ${fmtPrice(c.usd / c.acciones)}` })),
+      ...fin.data.filter((x) => Date.parse(x.fecha) > desde).map((x) => ({ fecha: x.fecha, que: que(x.como), mercado: x.mercado, n: fmtSignedUsd(x.resultado), tono: tone(x.resultado), debajo: x.resultado_pct == null ? '' : fmtPct(x.resultado_pct) })),
+    ].sort((a, b) => b.fecha.localeCompare(a.fecha));
+    const antes = hist.data.filter((x) => Date.parse(x.fecha) <= desde).pop(), va = antes ? r.data[0].ganancia_total - Number(antes.ganancia) : null;
+    const cab = el('div', 'cp-visita-head', el('h2', '', visita.primera ? 'En las últimas 24 horas' : `Desde tu última visita, ${hace(desde)}`));
+    if (Number.isFinite(va)) cab.append(el('b', tone(va), fmtSignedUsd(va)), el('span', 'cp-sub', 'en total, con las abiertas'));
+    const x = el('button', 'cp-cerrar', '×'); x.type = 'button'; x.setAttribute('aria-label', 'Quitar este resumen');
+    x.addEventListener('click', () => { visita = { ...visita, cerrada: true }; guarda('visita', JSON.stringify(visita)); pinta(); });
+    cab.append(x);
+    const ul = el('ul', '', ...(todas ? lineas : lineas.slice(0, VER)).map((l) => el('li', '', el('span', '', l.que), el('span', '', abre(l.mercado, { fecha: l.fecha })), el('span', '', el('b', l.tono ?? '', l.n), el('small', '', l.debajo)))));
+    caja.replaceChildren(cab, lineas.length ? ul : el('p', '', 'Ni compras ni ventas.'));
+    if (lineas.length > VER) { const m = el('button', 'cp-mas', todas ? 'Ver menos' : `Ver las ${lineas.length}`); m.type = 'button'; m.style.padding = '0'; m.addEventListener('click', () => { todas = !todas; pinta(); }); caja.append(m); }
+    caja.hidden = false;
+  }
+  dash.onData(pinta);
+})();
+(() => {
+
+  const { fmtWhen, day } = window.cp;
+  const caja = document.getElementById('normativa');
+  const el = (tag, cls, ...hijos) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...hijos.filter((h) => h != null)); return e; };
+  const TONO = { mal: 'mal', rojo: 'mal', ojo: 'ojo', ambar: 'ojo' };
+  const punto = (estado) => { const t = TONO[estado] ?? '', i = el('i', 'cp-punto ' + t); i.setAttribute('role', 'img'); i.setAttribute('aria-label', t || 'bien'); return i; };
+  let verMas = false;
+  dash.onData(() => {
+    const d = dash.data('normativa'), n = d.status === 'ok' ? d.data[0] : null;
+    caja.hidden = !n?.indicadores;
+    if (caja.hidden) return;
+    const viejo = Date.now() - Date.parse(n.revisado) > 36 * 36e5, cambios = [...(n.historial ?? [])].sort((a, b) => b.fecha.localeCompare(a.fecha)), hoy = Date.now() - 2 * 864e5;
+    const largo = (f) => new Date(f + 'T12:00:00').toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' });
+    const lista = (titulo, filas) => (filas?.length ? [el('h3', '', titulo), el('ul', '', ...filas.map((f) => el('li', '', f)))] : []);
+    const fuentes = (n.fuentes ?? []).filter((f) => /^https:\/\//.test(f.url)).map((f) => { const a = el('a', '', f.titulo); a.href = f.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; return a; });
+    const mas = el('details', 'cp-ayuda', el('summary', '', 'Qué se vigila, cambios y fuentes'),
+      ...lista('Si cambiara', n.si_bloquean), ...lista('Fechas', (n.fechas ?? []).map((f) => `${largo(f.fecha)}: ${f.texto}`)), ...lista('Se vigila', n.vigilar),
+      ...lista('Cambios', cambios.slice(0, 8).map((x) => `${day(x.fecha)}: ${x.cambio}`)), ...lista('Fuentes', fuentes));
+    mas.open = verMas; mas.addEventListener('toggle', () => { verMas = mas.open; });
+    caja.replaceChildren(
+      el('div', 'cp-fila', el('h2', 'cp-card-title', `Polymarket en ${n.pais}`), el('span', 'cp-sub' + (viejo ? ' down' : ''), `${viejo ? 'sin revisar desde el ' : 'revisado el '}${fmtWhen(n.revisado)}`)),
+      el('p', 'cp-ans', punto(n.nivel), el('b', '', n.etiqueta), `. ${n.titular}`),
+      ...cambios.filter((x) => Date.parse(x.fecha + 'T12:00:00') > hoy).map((x) => el('p', 'cp-note', `Nuevo (${day(x.fecha)}): ${x.cambio}`)),
+      el('div', 'cp-kpis', ...n.indicadores.map((x) => el('div', '', el('span', 'cp-label', x.titulo), el('span', '', punto(x.estado), el('b', '', x.valor)), el('span', 'cp-sub', x.detalle)))),
+      mas,
+    );
   });
 })();
 (() => {

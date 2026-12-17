@@ -43,7 +43,7 @@
   };
   let ancho = innerWidth, espera;
   addEventListener('resize', () => { if (innerWidth === ancho) return; ancho = innerWidth; clearTimeout(espera); espera = setTimeout(() => { efectos.forEach((e) => { e.deps = null; }); avisar(); }, 120); });
-  const DATOS = ['resumen', 'posiciones', 'historial', 'epocas', 'operaciones', 'ejecuciones', 'senales', 'reales', 'embudo', 'liquidez', 'leyenda', 'mercados'];
+  const DATOS = ['resumen', 'posiciones', 'historial', 'epocas', 'operaciones', 'ejecuciones', 'senales', 'reales', 'embudo', 'liquidez', 'leyenda', 'mercados', 'vidas', 'normativa'];
   const AL_VERLO = { mercados: 'liquidez' };
   const $ = (id) => document.getElementById(id);
   const pon = (id, data) => { const f = fuente(id); if (f.out.status === 'ok' && JSON.stringify(f.out.data) === JSON.stringify(data)) return; f.rev++; f.out = { status: 'ok', data }; avisar(); };
@@ -95,7 +95,7 @@
     $('pulso').lastElementChild.textContent = `hace ${s} s`;
   }
   setInterval(pintarEstado, 15e3); setInterval(pintarPulso, 1000);
-  const VERSION = '515f893a37', lee = (k) => { try { return sessionStorage.getItem(k); } catch { return null; } }, guarda = (k, v) => { try { sessionStorage.setItem(k, v); } catch {  } };
+  const VERSION = '73ee131f94', lee = (k) => { try { return sessionStorage.getItem(k); } catch { return null; } }, guarda = (k, v) => { try { sessionStorage.setItem(k, v); } catch {  } };
   let mirando = false;
   async function mirarVersion() {
     if (mirando || VERSION.startsWith('__')) return;

@@ -8,11 +8,11 @@
 <meta name="robots" content="noindex, nofollow">
 <title>Panel</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M2 12l4-5 3 3 5-7' fill='none' stroke='%232f6fd0' stroke-width='2'/%3E%3C/svg%3E">
-<script src="tema.js?v=515f893a37"></script>
+<script src="tema.js?v=73ee131f94"></script>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600&amp;display=swap">
-<link rel="stylesheet" href="estilo.css?v=515f893a37">
-<link rel="stylesheet" href="app.css?v=515f893a37">
+<link rel="stylesheet" href="estilo.css?v=73ee131f94">
+<link rel="stylesheet" href="app.css?v=73ee131f94">
 </head>
 <body>
 <main id="puerta">
@@ -39,6 +39,7 @@
     <span class="cp-corte js-corte" hidden><span class="js-corte-texto" data-source="epocas"></span><button type="button" class="js-corte-quitar">quitar</button></span>
   </header>
   <div class="cp-tab" id="resultados" role="tabpanel" aria-labelledby="tab-resultados">
+  <section class="cp-visita" id="visita" aria-label="Qué ha cambiado desde tu última visita" hidden></section>
   <section class="cp-hero" id="ganancia" aria-label="Cuánto llevas ganado">
     <span class="cp-label">Total ganado</span>
     <span class="cp-hero-n js-tone dash-skeleton" data-source="resumen" data-field="ganancia_total">—</span>
@@ -97,7 +98,7 @@
       </table>
     </div>
     <details class="cp-ayuda"><summary>Cómo se lee</summary>
-      <p>«Ahora» es el precio que enseña Polymarket y se mueve solo en cuanto cambia; debajo, cuánto hace del último cambio. La raya va de 0 a 1: ○ es tu compra, ● el precio de ahora (verde si va a favor) y ◆ la probabilidad que dio Opus.</p>
+      <p>Toca el nombre de un mercado para ver su historia: la noticia, qué pensó Opus, la compra y cómo se ha movido. «Ahora» es el precio que enseña Polymarket y se mueve solo en cuanto cambia; debajo, cuánto hace del último cambio. La raya va de 0 a 1: ○ es tu compra, ● el precio de ahora (verde si va a favor) y ◆ la probabilidad que dio Opus.</p>
       <p>Las demás columnas son del mercado entero, de la foto de cada hora de bot-real: liquidez (dinero en órdenes cerca del precio), volumen negociado en 6, 12 y 24 h, interés abierto (cada par SÍ + NO vale 1 $) y capitalización de tu opción.</p>
     </details>
   </section>
@@ -128,6 +129,7 @@
       <p>Cada REAL del bot de Python desde el 23/10. 🟢 bot-real compró (la tienes, o ya la cerró él), 🔵 tuvo dinero y la vendiste tú a mano, 🟡 Python la hizo REAL pero bot-real no puso dinero, con el motivo debajo, ❔ no se sabe. Debajo del mercado: su número (#), la fecha, el tipo y la confianza de Opus sobre 10. La ganancia son dólares de verdad y sale cuando ya está cerrada.</p>
     </details>
   </section>
+  <section class="cp-card" id="normativa" data-source="normativa" hidden></section>
   <section class="cp-card cp-leyenda" id="leyenda">
     <details>
       <summary>Cómo leer los colores y emojis (pulsa para abrir)</summary>
@@ -283,12 +285,13 @@
   </section>
   </div>
   <footer class="cp-foot">Compras, ventas y efectivo: <span data-source="resumen" data-field="actualizado">—</span>.</footer>
+  <dialog class="cp-hoja" id="historia" aria-labelledby="historia-titulo"></dialog>
   <div id="tip" role="status" hidden></div>
 </div>
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js" integrity="sha512-M7nHCiNUOwFt6Us3r8alutZLm9qMt4s9951uo8jqO4UwJ1hziseL6O3ndFyigx6+LREfZqnhHxYjKRJ8ZQ69DQ==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-<script src="cuentas.js?v=515f893a37"></script>
-<script src="runtime.js?v=515f893a37"></script>
-<script type="module" src="puerta.js?v=515f893a37"></script>
+<script src="cuentas.js?v=73ee131f94"></script>
+<script src="runtime.js?v=73ee131f94"></script>
+<script type="module" src="puerta.js?v=73ee131f94"></script>
 </body>
 </html>
