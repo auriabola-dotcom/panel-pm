@@ -163,6 +163,7 @@
   .cp-visita ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; font-size: .875rem; }
   .cp-visita li { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr) auto; gap: 0 12px; align-items: start; }
   .cp-visita li > :first-child { color: var(--color-fg-muted); }
+  .cp-visita li small.cp-cuando { white-space: nowrap; }
   .cp-visita li > :last-child { text-align: right; white-space: nowrap; }
   .cp-visita li b { font-weight: 600; }
   .cp-visita li small { display: block; font-size: .75rem; color: var(--color-fg-muted); }
@@ -203,6 +204,7 @@
     .cp-visita { padding: 14px 16px; }
     .cp-visita li { grid-template-columns: minmax(0, 1fr) auto; }
     .cp-visita li > :first-child { grid-column: 1 / -1; font-size: .75rem; }
+    .cp-visita li small.cp-cuando { display: inline; margin-left: 6px; }
   }
   .cp-seg .breve, .solo-movil { display: none; }
   @media (max-width: 640px) { .solo-movil { display: inline; } .cp-table .opt-col:first-child + * { padding-left: 0; } }

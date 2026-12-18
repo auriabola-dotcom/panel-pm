@@ -1784,6 +1784,14 @@
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { entra(); pinta(); } else guarda('visto', Date.now()); });
   setInterval(() => { if (document.visibilityState === 'visible') { entra(); pinta(); } }, 60e3);
   const el = (tag, cls, ...hijos) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...hijos); return e; };
+  const DIA = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short' }), HORA = new Intl.DateTimeFormat('es-ES', { hour: '2-digit', minute: '2-digit' });
+  const diaDe = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  function cuando(fecha) {
+    const d = new Date(Date.parse(fecha));
+    if (!Number.isFinite(d.getTime())) return '';
+    const dias = Math.round((diaDe(new Date()) - diaDe(d)) / 864e5);
+    return `${dias === 0 ? 'hoy' : dias === 1 ? 'ayer' : DIA.format(d).replace('.', '')}, ${HORA.format(d)}`;
+  }
   function pinta() {
     const ops = dash.data('operaciones'), fin = dash.data('total_paso_a_paso'), hist = dash.data('historial'), r = dash.data('resumen');
     if ([ops, fin, hist, r].some((d) => d.status !== 'ok') || visita.cerrada) { caja.hidden = true; return; }
@@ -1805,7 +1813,7 @@
     const x = el('button', 'cp-cerrar', '×'); x.type = 'button'; x.setAttribute('aria-label', 'Quitar este resumen');
     x.addEventListener('click', () => { visita = { ...visita, cerrada: true }; guarda('visita', JSON.stringify(visita)); pinta(); });
     cab.append(x);
-    const ul = el('ul', '', ...(todas ? lineas : lineas.slice(0, VER)).map((l) => el('li', '', el('span', '', l.que), el('span', '', abre(l.mercado, { fecha: l.fecha })), el('span', '', el('b', l.tono ?? '', l.n), el('small', '', l.debajo)))));
+    const ul = el('ul', '', ...(todas ? lineas : lineas.slice(0, VER)).map((l) => el('li', '', el('span', '', l.que, el('small', 'cp-cuando', cuando(l.fecha))), el('span', '', abre(l.mercado, { fecha: l.fecha })), el('span', '', el('b', l.tono ?? '', l.n), el('small', '', l.debajo)))));
     caja.replaceChildren(cab, lineas.length ? ul : el('p', '', 'Ni compras ni ventas.'));
     if (lineas.length > VER) { const m = el('button', 'cp-mas', todas ? 'Ver menos' : `Ver las ${lineas.length}`); m.type = 'button'; m.style.padding = '0'; m.addEventListener('click', () => { todas = !todas; pinta(); }); caja.append(m); }
     caja.hidden = false;
