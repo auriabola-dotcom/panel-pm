@@ -1419,11 +1419,11 @@
   function libera(r, vidas) {
     const nums = String(r.num ?? '').split('·').map((x) => Number(x.trim())).filter((n) => Number.isFinite(n) && n > 0), hoy = diaLocal(Date.now());
     const ventas = vidas.filter((x) => nums.includes(x.id) && x.vender && !x.salida).map((x) => fecha(x.vender)).filter((t) => t != null);
-    const venta = ventas.length ? Math.min(...ventas) : null, fin = fecha(r.cierre_mercado);
+    const opus = fecha(r.fecha_opus), venta = ventas.length ? Math.min(...ventas) : null, fin = opus ?? fecha(r.cierre_mercado);
     const bot = venta != null && (fin == null || venta <= fin), t = bot ? venta : fin, valor = Number(r.valor) || 0;
     const dias = t == null ? null : Math.max(bot ? 0 : -Infinity, Math.round((diaLocal(t) - hoy) / 864e5));
     const cobro = r.cobrable === true, atrasada = !cobro && dias != null && dias < 0;
-    return { t: cobro ? 0 : t ?? LEJOS, bot, venta, dias, cobro, atrasada, max: cobro || bot ? valor : Number(r.acciones) || 0, valor };
+    return { t: cobro ? 0 : t ?? LEJOS, bot, venta, dias, cobro, atrasada, deOpus: !bot && opus != null, antes: !bot && (r.tipo_plazo === 'CUALQUIER_DIA' || r.tipo_plazo === 'SE_DECIDE_CON_EL_EVENTO'), fija: r.tipo_plazo === 'FECHA_FIJA', porque: r.fecha_opus_porque || '', cierre: fecha(r.cierre_mercado), max: cobro || bot ? valor : Number(r.acciones) || 0, valor };
   }
   const enDias = (n) => (n === 0 ? 'hoy' : n === 1 ? 'mañana' : `en ${n} d`);
   const diaLargo = (t, n) => new Date(t).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', ...(n > 180 ? { year: 'numeric' } : {}) });
@@ -1431,9 +1431,10 @@
     if (L.cobro) { const c = celda('Pendiente de cobro', `ya resuelta · ${cp.int(L.valor)} $`, 'num cp-lib'); c.title = 'El mercado ya se resolvió: falta cobrarla.'; return c; }
     if (L.dias == null) return cell('—', 'num');
     const c = L.atrasada ? celda('Sin resolver', `su fecha era el ${day(L.t)} · ${L.venta != null ? 'la vende el bot el ' + day(L.venta) : 'hasta ' + cp.int(L.max) + ' $'}`, 'num cp-lib cp-pend')
-      : celda(diaLargo(L.t, L.dias), L.bot ? `${enDias(L.dias)} · la vende el bot` : `${enDias(L.dias)} · hasta ${cp.int(L.max)} $`, 'num cp-lib');
+      : celda(diaLargo(L.t, L.dias), L.bot ? `${enDias(L.dias)} · la vende el bot` : `${enDias(L.dias)}${L.antes ? ' o antes' : ''} · hasta ${cp.int(L.max)} $`, 'num cp-lib');
     c.title = L.bot ? `Ese día la vende el bot si antes no se ha resuelto: cobra lo que valga entonces (hoy, ${cp.int(L.valor)} $).`
-      : L.atrasada ? 'Pasó la fecha prevista y el mercado sigue abierto: paga cuando se resuelva.' : `Si sale bien cobras ${cp.int(L.max)} $; si sale mal, 0. Puede pagar antes de esta fecha.`;
+      : L.atrasada ? 'Pasó la fecha prevista y el mercado sigue abierto: paga cuando se resuelva.' : `Si sale bien cobras ${cp.int(L.max)} $; si sale mal, 0.${L.fija ? '' : ' Puede pagar antes de esta fecha.'}`;
+    if (L.deOpus) c.title = `Fecha que estima Opus${L.porque ? ': ' + L.porque : '.'}${L.cierre != null ? ` (el mercado termina el ${day(L.cierre)}.)` : ''}\n${c.title}`;
     return c;
   }
   const resumenLibera = document.querySelector('.js-libera');
@@ -1481,7 +1482,7 @@
     const col = `var(--${vivo >= e ? 'up' : 'down'})`, ult = pts[pts.length - 1], fin = { t: ahora, v: vivo };
     const dice = (v) => cp.dec(v, 3), cambio = en24h(r, pts);
     const texto = `Compraste a ${dice(e)} el ${day(pts[0].t)} · ahora ${Number.isFinite(vivo) ? dice(vivo) : '—'}` + (cambio ? ` · ${cambio.desde}: ${cambio.d >= 0 ? '+' : '−'}${dice(Math.abs(cambio.d))}` : '') + (o == null ? '' : ` · Opus ${dice(o)}`) +
-      (mucho ? ' · Hay mucha diferencia entre lo que pagan y lo que piden: «Ahora» es el último precio negociado y la línea guardada es el punto medio, así que no se unen.' : '');
+      (mucho ? ` · Aquí hay pocos compradores y vendedores. «Ahora» (${Number.isFinite(vivo) ? dice(vivo) : '—'}) es el último precio al que se negoció, sin bajar de lo que ofrecen los compradores ni pasar de lo que piden los vendedores. La línea es el punto medio entre lo que ofrecen y lo que piden, y por eso no se unen.` : '');
     let opus = '';
     if (o != null) {
       const ox = w - 5;
@@ -1512,7 +1513,8 @@
       const tr = document.createElement('tr'); const td = document.createElement('td');
       td.colSpan = 16; td.className = 'dash-skeleton'; td.textContent = '—'; tr.append(td); body.replaceChildren(tr); return;
     }
-    const positions = p.data.filter((r) => r.id !== 'ninguna').map((r) => { const L = libera(r, vidas); return { ...r, libera: L, libera_t: L.t }; });
+    const compra = (r) => (Number(r.acciones) > 0 && Number(r.invertido) > 0 ? Number(r.invertido) / Number(r.acciones) : r.precio_entrada);
+    const positions = p.data.filter((r) => r.id !== 'ninguna').map((r) => { const L = libera(r, vidas); return { ...r, precio_entrada: compra(r), libera: L, libera_t: L.t }; });
     if (positions.length) pintaResumen(positions.map((r) => r.libera)); else resumenLibera.hidden = true;
     if (!positions.length) {
       const tr = document.createElement('tr'); const td = document.createElement('td');
