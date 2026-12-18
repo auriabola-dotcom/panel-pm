@@ -1417,20 +1417,20 @@
   const diaLocal = (t) => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
   const fecha = (x) => { if (!x) return null; const t = Date.parse(/T/.test(x) ? x : x + 'T12:00:00'); return Number.isFinite(t) ? t : null; };
   function libera(r, vidas) {
-    const nums = String(r.num ?? '').split('·').map((x) => Number(x.trim())).filter(Number.isFinite), hoy = diaLocal(Date.now());
+    const nums = String(r.num ?? '').split('·').map((x) => Number(x.trim())).filter((n) => Number.isFinite(n) && n > 0), hoy = diaLocal(Date.now());
     const ventas = vidas.filter((x) => nums.includes(x.id) && x.vender && !x.salida).map((x) => fecha(x.vender)).filter((t) => t != null);
     const venta = ventas.length ? Math.min(...ventas) : null, fin = fecha(r.cierre_mercado);
     const bot = venta != null && (fin == null || venta <= fin), t = bot ? venta : fin, valor = Number(r.valor) || 0;
     const dias = t == null ? null : Math.max(bot ? 0 : -Infinity, Math.round((diaLocal(t) - hoy) / 864e5));
     const cobro = r.cobrable === true, atrasada = !cobro && dias != null && dias < 0;
-    return { t: cobro ? 0 : t ?? LEJOS, bot, dias, cobro, atrasada, max: cobro || bot ? valor : Number(r.acciones) || 0, valor };
+    return { t: cobro ? 0 : t ?? LEJOS, bot, venta, dias, cobro, atrasada, max: cobro || bot ? valor : Number(r.acciones) || 0, valor };
   }
   const enDias = (n) => (n === 0 ? 'hoy' : n === 1 ? 'mañana' : `en ${n} d`);
   const diaLargo = (t, n) => new Date(t).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', ...(n > 180 ? { year: 'numeric' } : {}) });
   function celdaLibera(L) {
     if (L.cobro) { const c = celda('Pendiente de cobro', `ya resuelta · ${cp.int(L.valor)} $`, 'num cp-lib'); c.title = 'El mercado ya se resolvió: falta cobrarla.'; return c; }
     if (L.dias == null) return cell('—', 'num');
-    const c = L.atrasada ? celda('Sin resolver', `su fecha era el ${day(L.t)} · hasta ${cp.int(L.max)} $`, 'num cp-lib cp-pend')
+    const c = L.atrasada ? celda('Sin resolver', `su fecha era el ${day(L.t)} · ${L.venta != null ? 'la vende el bot el ' + day(L.venta) : 'hasta ' + cp.int(L.max) + ' $'}`, 'num cp-lib cp-pend')
       : celda(diaLargo(L.t, L.dias), L.bot ? `${enDias(L.dias)} · la vende el bot` : `${enDias(L.dias)} · hasta ${cp.int(L.max)} $`, 'num cp-lib');
     c.title = L.bot ? `Ese día la vende el bot si antes no se ha resuelto: cobra lo que valga entonces (hoy, ${cp.int(L.valor)} $).`
       : L.atrasada ? 'Pasó la fecha prevista y el mercado sigue abierto: paga cuando se resuelva.' : `Si sale bien cobras ${cp.int(L.max)} $; si sale mal, 0. Puede pagar antes de esta fecha.`;
@@ -1447,6 +1447,54 @@
     if (sa > 0) partes.push(['con la fecha pasada y sin resolver, hasta ', b(cp.int(sa) + ' $')]);
     resumenLibera.replaceChildren('Dinero que puede volver: ', ...partes.flatMap((x, i) => (i ? [' · ', ...x] : x)), '.');
     resumenLibera.hidden = false;
+  }
+  const DIA = 864e5;
+  function caminoDe(r, vidas) {
+    const nums = String(r.num ?? '').split('·').map((x) => Number(x.trim())).filter((n) => Number.isFinite(n) && n > 0);
+    const v = vidas.filter((x) => nums.includes(x.id) && x.camino?.length).sort((a, b) => a.fecha.localeCompare(b.fecha))[0];
+    if (!v) return null;
+    const t0 = Date.parse(v.fecha);
+    return v.camino.map(([m, p]) => ({ t: t0 + m * 6e4, v: p })).filter((q) => Number.isFinite(q.t) && Number.isFinite(q.v));
+  }
+  const precioVivo = (r) => (r.precio_actual == null || r.precio_actual === '' ? NaN : Number(r.precio_actual));
+  const otraMedida = (r) => String(r.precio_de ?? '').startsWith('último precio negociado');
+  const VIEJO = DIA + 2 * 36e5;
+  function en24h(r, pts) {
+    const ahora = precioVivo(r), t = Date.now(), corte = t - DIA;
+    if (!Number.isFinite(ahora) || otraMedida(r)) return null;
+    if (pts?.length && pts[0].t > t - 3 * DIA) { const e = Number(r.precio_entrada); return Number.isFinite(e) ? { d: ahora - e, desde: 'desde la compra' } : null; }
+    const antes = pts?.filter((q) => q.t <= corte).pop();
+    return antes && t - antes.t <= VIEJO ? { d: ahora - antes.v, desde: 'en 24 h' } : null;
+  }
+  function sparkSvg(r, pts, w = 150, h = 30) {
+    const ahora = Date.now(), vivo = precioVivo(r), e = Number(r.precio_entrada), mucho = otraMedida(r), o = r.prob_opus == null ? null : Number(r.prob_opus);
+    const todos = [...pts.map((q) => q.v), vivo, e].filter(Number.isFinite);
+    let lo = Math.min(...todos), hi = Math.max(...todos);
+    if (hi - lo < 0.04) { const m = (hi + lo) / 2; lo = m - 0.02; hi = m + 0.02; }
+    const pad = (hi - lo) * 0.12; lo = Math.max(0, lo - pad); hi = Math.min(1, hi + pad);
+    const corte = ahora - DIA, x0 = 3, x1 = w - 12, xc = x0 + (x1 - x0) * 0.6, largo = pts[0].t < corte;
+    const X = !largo ? cp.lin(pts[0].t, ahora, x0, x1) : (t) => (t <= corte ? cp.lin(pts[0].t, corte, x0, xc)(t) : cp.lin(corte, ahora, xc, x1)(t));
+    const Y = cp.lin(lo, hi, h - 3, 3), xy = (q) => X(q.t).toFixed(1) + ',' + Y(q.v).toFixed(1);
+    const viejos = pts.filter((q) => q.t <= corte), nuevos = pts.filter((q) => q.t > corte);
+    if (viejos.length && nuevos.length) (ahora - viejos[viejos.length - 1].t <= VIEJO ? nuevos.unshift(viejos[viejos.length - 1]) : viejos.push(nuevos[0]));
+    const linea = (qs) => (qs.length > 1 ? 'M' + qs.map(xy).join('L') : '');
+    const col = `var(--${vivo >= e ? 'up' : 'down'})`, ult = pts[pts.length - 1], fin = { t: ahora, v: vivo };
+    const dice = (v) => cp.dec(v, 3), cambio = en24h(r, pts);
+    const texto = `Compraste a ${dice(e)} el ${day(pts[0].t)} · ahora ${Number.isFinite(vivo) ? dice(vivo) : '—'}` + (cambio ? ` · ${cambio.desde}: ${cambio.d >= 0 ? '+' : '−'}${dice(Math.abs(cambio.d))}` : '') + (o == null ? '' : ` · Opus ${dice(o)}`) +
+      (mucho ? ' · Hay mucha diferencia entre lo que pagan y lo que piden: «Ahora» es el último precio negociado y la línea guardada es el punto medio, así que no se unen.' : '');
+    let opus = '';
+    if (o != null) {
+      const ox = w - 5;
+      opus = o > hi ? `<path d="M${ox - 4},7l4,-5l4,5Z" style="fill:var(--ink)"/>` : o < lo ? `<path d="M${ox - 4},${h - 7}l4,5l4,-5Z" style="fill:var(--ink)"/>`
+        : `<path d="M${ox},${Y(o) - 5}l4,5l-4,5l-4,-5Z" style="fill:var(--bg);stroke:var(--ink)" stroke-width="1.2"/>`;
+    }
+    return `<svg class="viz" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img" aria-label="${texto}"><title>${texto}</title>` +
+      (Number.isFinite(e) && e >= lo && e <= hi ? `<line x1="3" x2="${w - 12}" y1="${Y(e)}" y2="${Y(e)}" style="stroke:var(--ink2)" stroke-width="1" stroke-dasharray="2 3" opacity=".7"/>` : '') +
+      (largo ? `<line x1="${xc}" x2="${xc}" y1="2" y2="${h - 2}" style="stroke:var(--grid)" stroke-width="1"/>` : '') +
+      `<path d="${linea(viejos.length > 1 ? viejos : [])}" fill="none" style="stroke:var(--ink2)" stroke-width="1.5" stroke-linejoin="round" opacity=".55"/>` +
+      `<path d="${linea(nuevos)}" fill="none" style="stroke:${col}" stroke-width="2" stroke-linejoin="round"/>` +
+      (Number.isFinite(vivo) ? (mucho ? '' : `<path d="M${xy(ult)}L${xy(fin)}" fill="none" style="stroke:${col}" stroke-width="1.5" stroke-dasharray="2 2"/>`) +
+        `<circle cx="${X(ahora)}" cy="${Y(vivo)}" r="3" style="fill:${col}"/>` : '') + opus + '</svg>';
   }
   let vistos = new Map();
   function drawPositions() {
@@ -1485,11 +1533,18 @@
       chip.className = 'cp-chip ' + (op === 'yes' ? 'yes' : op === 'no' ? 'no' : ''); chip.textContent = r.opcion;
       market.querySelector('small').replaceChildren(chip, `${r.num ? ' · #' + r.num : ''}${r.entrada ? ' · desde el ' + fmtWhen(r.entrada) : ''}`);
       const now = celda(fmtPrice(r.precio_actual), ' ', 'num' + color), cuando = now.querySelector('small');
+      const pts = caminoDe(r, vidas), cambio = en24h(r, pts);
+      if (cambio) {
+        const c24 = document.createElement('small'), igual = Math.abs(cambio.d) < 0.0005;
+        c24.className = 'cp-24' + (igual ? '' : cambio.d > 0 ? ' up' : ' down');
+        c24.textContent = igual ? `igual ${cambio.desde}` : `${cambio.d > 0 ? '+' : '−'}${cp.dec(Math.abs(cambio.d), 3)} ${cambio.desde}`;
+        cuando.before(c24);
+      }
       cuando.dataset.hace = r.cambio_hora || ''; cuando.textContent = r.cambio_hora ? hace(r.cambio_hora) : '';
       const pnl = celda(fmtSignedUsd(r.beneficio), fmtPct(r.beneficio_pct), 'num cp-gano' + color);
       pnl.querySelector('small').className = color.trim();
       const pista = document.createElement('td'); pista.className = 'ancho-col';
-      pista.innerHTML = trackSvg(r.precio_entrada, r.precio_actual, r.prob_opus);
+      pista.innerHTML = pts?.length ? sparkSvg(r, pts) : trackSvg(r.precio_entrada, r.precio_actual, r.prob_opus);
       const valor = cell(fmtUsd(r.valor), 'num opt-col');
       const previo = antes.get(r.id);
       if (previo != null && previo !== r.precio_actual) for (const c of [now, valor, pnl]) c.classList.add(r.precio_actual > previo ? 'cp-sube' : 'cp-baja');

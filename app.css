@@ -209,6 +209,7 @@
     .cp-visita li > :first-child { grid-column: 1 / -1; font-size: .75rem; }
     .cp-visita li small.cp-cuando { display: inline; margin-left: 6px; }
     .cp-table .cp-lib { white-space: normal; min-width: 5.5rem; max-width: 6.5rem; }
+    .cp-table small.cp-24 { white-space: normal; }
   }
   .cp-seg .breve, .solo-movil { display: none; }
   @media (max-width: 640px) { .solo-movil { display: inline; } .cp-table .opt-col:first-child + * { padding-left: 0; } }
