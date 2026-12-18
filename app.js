@@ -496,9 +496,15 @@
 
   const { S, svgFor, tip, pct, fmtSignedUsd, corteAhora, modo, estado, on, failedLine, emptyLine } = window.cp;
   const DINERO_REAL = '2026-10-21';
-  const ORDEN = { gana: 0, pierde: 1, abierta: 2, sindato: 3, sin: 4 };
-  const COLOR = { gana: 'var(--up)', pierde: 'var(--down)', abierta: 'var(--accent)', sindato: 'none', sin: 'var(--ghost)' };
-  const DICE = { gana: 'ganó', pierde: 'perdió', abierta: 'sigue abierta', sindato: 'cerrada, sin dato de lo ganado' };
+  const ORDEN = { gana: 0, pierde: 1, va_gana: 2, va_pierde: 3, abierta: 4, sindato: 5, sin: 6 };
+  const COLOR = { gana: 'var(--up)', pierde: 'var(--down)', va_gana: 'var(--up)', va_pierde: 'var(--down)', abierta: 'var(--accent)', sindato: 'none', sin: 'var(--ghost)' };
+  const DICE = { gana: 'ganó', pierde: 'perdió', va_gana: 'sigue abierta y va ganando', va_pierde: 'sigue abierta y va perdiendo', abierta: 'sigue abierta', sindato: 'cerrada, sin dato de lo ganado' };
+  const ABIERTA = new Set(['va_gana', 'va_pierde']);
+  const pinta = (st, c) => {
+    if (st === 'sindato') return { o: 0.5, lado: c - 3, fill: 'none', stroke: 'var(--axis)', sw: 1 };
+    if (ABIERTA.has(st)) return { o: 0.75, lado: c - 3.5, fill: COLOR[st], fo: 0.28, stroke: COLOR[st], sw: 1.5 };
+    return { o: 0, lado: c - 2, fill: COLOR[st], stroke: 'none', sw: 0 };
+  };
   function drawUnitDays(el, d) {
     const c = 11, top = 16, maxN = Math.max(3, ...d.days.map((x) => x.items.length)), base = top + maxN * c;
     const need = 24 + d.days.length * (c + 3) + 4;
@@ -515,8 +521,8 @@
     d.days.forEach((dd, i) => {
       const x = 24 + i * (c + 3), dt = new Date(dd.date + 'T00:00:00Z');
       [...dd.items].sort((a, b) => ORDEN[a.st] - ORDEN[b.st]).forEach((it, k) => {
-        const hueco = it.st === 'sindato', o = hueco ? 0.5 : 0, lado = hueco ? c - 3 : c - 2;
-        const q = S('rect', { x: x + o, y: base - (k + 1) * c + o, width: lado, height: lado, rx: 2, fill: COLOR[it.st], stroke: hueco ? 'var(--axis)' : 'none', 'pointer-events': 'all' }, s);
+        const { o, lado, fill, fo, stroke, sw } = pinta(it.st, c);
+        const q = S('rect', { x: x + o, y: base - (k + 1) * c + o, width: lado, height: lado, rx: 2, fill, ...(fo ? { 'fill-opacity': fo } : {}), stroke, 'stroke-width': sw, 'pointer-events': 'all' }, s);
         tip(q, `${df.format(dt)} · #${it.r.num}`, it.r.mercado, d.dice(it));
       });
       if (pocos ? i === 0 || (i === d.days.length - 1 && i > 3) : dt.getUTCDay() === 1) S('text', { x, y: base + 14, class: 'num', text: df.format(dt) }, s);
@@ -525,20 +531,26 @@
         S('text', { x: x + 3, y: 10, class: 'lb halo', text: 'empieza el dinero real' }, s);
       }
     });
-    const { s: k } = svgFor(key, 20, 'Leyenda: ' + d.key.map((q) => q[1]).join(', '));
-    d.key.reduce((x, [st, t]) => {
-      S('rect', { x: x + 0.5, y: 7.5, width: 8, height: 8, rx: 2, fill: COLOR[st], stroke: st === 'sindato' ? 'var(--axis)' : 'none' }, k);
-      S('text', { x: x + 14, y: 15, text: t }, k);
-      return x + 30 + t.length * 5.6;
-    }, 2);
+    const ancho = Math.max(260, Math.floor(key.clientWidth) || 640), sitio = [];
+    d.key.reduce(([x, f], [st, t]) => { const w = 30 + t.length * 5.6; if (x > 2 && x + w - 16 > ancho) [x, f] = [2, f + 1]; sitio.push({ st, t, x, f }); return [x + w, f]; }, [2, 0]);
+    const { s: k } = svgFor(key, 20 + 18 * sitio.at(-1).f, 'Leyenda: ' + d.key.map((q) => q[1]).join(', '));
+    for (const { st, t, x, f } of sitio) {
+      const { fill, fo, stroke, sw } = pinta(st, 11), y = 18 * f;
+      S('rect', { x: x + 0.75, y: y + 7.75, width: 7.5, height: 7.5, rx: 2, fill, ...(fo ? { 'fill-opacity': fo } : {}), stroke, 'stroke-width': sw }, k);
+      S('text', { x: x + 14, y: y + 15, text: t }, k);
+    }
     pane.scrollLeft = d.scroll ?? pane.scrollWidth;
   }
   const local = (t) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
   on(() => {
     const src = dash.data('senales'), c = corteAhora(), m = modo(), dinero = m === 'dinero', ok = src.status === 'ok';
     const firma = m + c.desde;
-    const reales = ok ? src.data.filter((r) => r.clase === 'real' && Date.parse(r.fecha) >= c.desde).map((r) => ({ r, st: estado(r, m) })) : [];
-    const n = (st) => reales.filter((x) => x.st === st).length;
+    const pos = dash.data('posiciones'), vaPor = new Map();
+    if (pos.status === 'ok') for (const p of pos.data) for (const k of String(p.num ?? '').split('·').map((x) => Number(x.trim())).filter((x) => x > 0)) vaPor.set(k, Number(p.beneficio));
+    const vaDe = (r) => (dinero ? vaPor.get(Number(r.num)) : r.papel_pct);
+    const sub = (r, st) => { if (st !== 'abierta') return st; const v = vaDe(r); return v == null || !Number.isFinite(v) || v === 0 ? 'abierta' : v > 0 ? 'va_gana' : 'va_pierde'; };
+    const reales = ok ? src.data.filter((r) => r.clase === 'real' && Date.parse(r.fecha) >= c.desde).map((r) => { const st = estado(r, m); return { r, st: sub(r, st), base: st }; }) : [];
+    const n = (st) => reales.filter((x) => (x.base ?? x.st) === st).length, nv = (st) => reales.filter((x) => x.st === st).length;
     const days = [];
     if (reales.length) {
       const ini = c.desde ? local(c.desde) : src.data.reduce((a, r) => (r.dia < a ? r.dia : a), '9999-12-31'), fin = local(c.ahora);
@@ -548,14 +560,14 @@
     }
     document.querySelectorAll('.js-dias-nota').forEach((el) => {
       el.textContent = dinero
-        ? 'Un cuadrado por cada REAL de Opus 5.5 (desde el 24/09): en color si bot-real puso dinero y en gris si no.'
-        : 'Un cuadrado por cada REAL de Opus 5.5 (desde el 24/09), con su resultado en papel en el bot de Python, llevara dinero o no.';
+        ? 'Un cuadrado por cada REAL de Opus 5.5 (desde el 24/09): en color si bot-real puso dinero y en gris si no. Relleno, ya cerrada (verde ganó, rojo perdió); claro y con borde, sigue abierta y va ganando (verde) o perdiendo (rojo) con el precio de ahora, el mismo de «Ganas» en las posiciones.'
+        : 'Un cuadrado por cada REAL de Opus 5.5 (desde el 24/09), con su resultado en papel en el bot de Python, llevara dinero o no. Relleno, ya cerrada; claro y con borde, sigue abierta y va ganando (verde) o perdiendo (rojo) en papel.';
     });
     document.querySelectorAll('.js-dias-frase').forEach((el) => {
       const de = c.desde ? c.texto : 'en total';
       el.textContent = !ok ? '' : !reales.length ? `Ninguna REAL ${c.texto}.`
-        : dinero ? `${reales.length} REAL ${de}; ${reales.length - n('sin')} con dinero: ${cp.ganaron(n('gana'))}, ${cp.perdieron(n('pierde'))} y ${cp.siguen(n('abierta'))}${n('sindato') ? ` (${n('sindato')} sin dato)` : ''}.`
-        : `${reales.length} REAL ${de}, en papel: ${cp.ganaron(n('gana'))}, ${cp.perdieron(n('pierde'))} y ${cp.siguen(n('abierta'))}.`;
+        : dinero ? `${reales.length} REAL ${de}; ${reales.length - n('sin')} con dinero: ${cp.ganaron(n('gana'))}, ${cp.perdieron(n('pierde'))} y ${cp.siguen(n('abierta'))}${n('abierta') ? `, ${nv('va_gana')} de ellas ganando ahora` : ''}${n('sindato') ? ` (${n('sindato')} sin dato)` : ''}.`
+        : `${reales.length} REAL ${de}, en papel: ${cp.ganaron(n('gana'))}, ${cp.perdieron(n('pierde'))} y ${cp.siguen(n('abierta'))}${n('abierta') ? `, ${nv('va_gana')} de ellas ganando ahora` : ''}.`;
     });
     document.querySelectorAll('.js-dias').forEach((box) => {
       box.classList.toggle('dash-skeleton', src.status === 'loading');
@@ -567,9 +579,10 @@
         days, flag: DINERO_REAL,
         scroll: pane && box.dataset.firma === firma ? pane.scrollLeft : null,
         label: dinero ? 'REAL por día: con dinero y ganaron, con dinero y perdieron, abiertas y sin dinero' : 'REAL por día en papel: ganaron, perdieron y abiertas',
-        key: [['gana', 'ganó'], ['pierde', 'perdió'], ['abierta', 'abierta'], ...(n('sindato') ? [['sindato', 'sin dato']] : []), ...(dinero ? [['sin', 'sin dinero']] : [])],
+        key: [['gana', 'ganó'], ['pierde', 'perdió'], ['va_gana', 'abierta, va ganando'], ['va_pierde', 'abierta, va perdiendo'], ...(nv('abierta') ? [['abierta', 'abierta']] : []), ...(n('sindato') ? [['sindato', 'sin dato']] : []), ...(dinero ? [['sin', 'sin dinero']] : [])],
         dice: ({ r, st }) => dinero
-          ? (st === 'sin' ? (r.dinero === 'antes_bot_real' ? 'De antes de bot-real: sin dinero' : `Sin dinero: ${r.sin_dinero ?? 'no se sabe'}`) : `Con dinero, ${DICE[st]}${r.ganancia_usd == null ? '' : ': ' + fmtSignedUsd(r.ganancia_usd)}`)
+          ? (st === 'sin' ? (r.dinero === 'antes_bot_real' ? 'De antes de bot-real: sin dinero' : `Sin dinero: ${r.sin_dinero ?? 'no se sabe'}`)
+            : ABIERTA.has(st) ? `Con dinero, ${DICE[st]}: va ${fmtSignedUsd(vaDe(r))}` : `Con dinero, ${DICE[st]}${r.ganancia_usd == null ? '' : ': ' + fmtSignedUsd(r.ganancia_usd)}`)
           : `En papel, ${DICE[st]}${r.papel_pct == null ? '' : ': ' + pct(r.papel_pct, 1)}`,
       });
       box.dataset.firma = box.clientWidth ? firma : '';
