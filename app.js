@@ -1423,7 +1423,7 @@
     const bot = venta != null && (fin == null || venta <= fin), t = bot ? venta : fin, valor = Number(r.valor) || 0;
     const dias = t == null ? null : Math.max(bot ? 0 : -Infinity, Math.round((diaLocal(t) - hoy) / 864e5));
     const cobro = r.cobrable === true, atrasada = !cobro && dias != null && dias < 0;
-    return { t: cobro ? 0 : t ?? LEJOS, bot, venta, dias, cobro, atrasada, deOpus: !bot && opus != null, antes: !bot && (r.tipo_plazo === 'CUALQUIER_DIA' || r.tipo_plazo === 'SE_DECIDE_CON_EL_EVENTO'), fija: r.tipo_plazo === 'FECHA_FIJA', porque: r.fecha_opus_porque || '', cierre: fecha(r.cierre_mercado), max: cobro || bot ? valor : Number(r.acciones) || 0, valor };
+    return { t: cobro ? 0 : t ?? LEJOS, bot, venta, dias, cobro, atrasada, deOpus: !bot && opus != null, antes: !bot && (r.tipo_plazo === 'CUALQUIER_DIA' || r.tipo_plazo === 'SE_DECIDE_CON_EL_EVENTO'), fija: r.tipo_plazo === 'FECHA_FIJA', porque: r.fecha_opus_porque || '', cierre: fecha(r.cierre_mercado), opusT: opus, max: cobro || bot ? valor : Number(r.acciones) || 0, valor };
   }
   const enDias = (n) => (n === 0 ? 'hoy' : n === 1 ? 'mañana' : `en ${n} d`);
   const diaLargo = (t, n) => new Date(t).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', ...(n > 180 ? { year: 'numeric' } : {}) });
@@ -1435,6 +1435,13 @@
     c.title = L.bot ? `Ese día la vende el bot si antes no se ha resuelto: cobra lo que valga entonces (hoy, ${cp.int(L.valor)} $).`
       : L.atrasada ? 'Pasó la fecha prevista y el mercado sigue abierto: paga cuando se resuelva.' : `Si sale bien cobras ${cp.int(L.max)} $; si sale mal, 0.${L.fija ? '' : ' Puede pagar antes de esta fecha.'}`;
     if (L.deOpus) c.title = `Fecha que estima Opus${L.porque ? ': ' + L.porque : '.'}${L.cierre != null ? ` (el mercado termina el ${day(L.cierre)}.)` : ''}\n${c.title}`;
+    if (!L.atrasada) {
+      const hoy = diaLocal(Date.now()), d = (t) => diaLargo(t, Math.round((diaLocal(t) - hoy) / 864e5)), f = document.createElement('small');
+      f.className = 'cp-fuente';
+      f.textContent = L.opusT != null && L.cierre != null ? (diaLocal(L.opusT) === diaLocal(L.cierre) ? `Opus y oficial: ${d(L.cierre)}` : `Opus ${d(L.opusT)} · oficial ${d(L.cierre)}`)
+        : L.cierre != null ? `oficial ${d(L.cierre)} · Opus no dio fecha` : L.opusT != null ? `Opus ${d(L.opusT)}` : '';
+      if (f.textContent) c.append(f);
+    }
     return c;
   }
   const resumenLibera = document.querySelector('.js-libera');
