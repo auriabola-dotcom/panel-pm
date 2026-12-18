@@ -73,6 +73,9 @@
   .cp-market a:hover { text-decoration: underline; text-underline-offset: 3px; }
   .cp-when { white-space: nowrap; color: var(--color-fg-muted); }
   .cp-gano { font-weight: 600; }
+  .cp-libera { margin: 0 0 12px; max-width: none; }
+  .cp-libera b { font-weight: 600; color: var(--color-fg); }
+  .cp-pend { color: var(--color-fg-muted); }
   .cp-table:not(.todo) .mas-col { display: none; }
   .cp-table.todo :is(th, td) { padding-inline: 8px; }
   .cp-chip { font-size: .8125rem; font-weight: 500; }
@@ -205,6 +208,7 @@
     .cp-visita li { grid-template-columns: minmax(0, 1fr) auto; }
     .cp-visita li > :first-child { grid-column: 1 / -1; font-size: .75rem; }
     .cp-visita li small.cp-cuando { display: inline; margin-left: 6px; }
+    .cp-table .cp-lib { white-space: normal; min-width: 5.5rem; max-width: 6.5rem; }
   }
   .cp-seg .breve, .solo-movil { display: none; }
   @media (max-width: 640px) { .solo-movil { display: inline; } .cp-table .opt-col:first-child + * { padding-left: 0; } }

@@ -54,6 +54,7 @@ try {
   }
   auth.onAuthStateChanged(a, (u) => {
     if (!u) {
+      intento++;
       if (dentro) { location.reload(); return; }
       entrar.hidden = false;
       if (!negada && !atascada) di(aviso ?? 'Entra con tu cuenta de Google para ver los datos.');

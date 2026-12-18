@@ -1392,7 +1392,7 @@
     const btn = event.target.closest('button[data-sort]');
     if (!btn) return;
     const key = btn.dataset.sort;
-    cp.sort = { key, dir: cp.sort.key === key ? -cp.sort.dir : (key === 'mercado' || key === 'opcion' ? 1 : -1) };
+    cp.sort = { key, dir: cp.sort.key === key ? -cp.sort.dir : (key === 'mercado' || key === 'opcion' || key === 'libera_t' ? 1 : -1) };
     drawPositions();
   });
   const usd0 = (v) => (v == null ? '—' : cp.int(Number(v)) + ' $');
@@ -1413,9 +1413,44 @@
       `<circle cx="${X(e)}" cy="${y}" r="4" style="fill:var(--bg);stroke:var(--ink2)" stroke-width="1.5"/>` +
       `<circle cx="${X(n)}" cy="${y}" r="5" style="fill:${col};stroke:var(--bg)" stroke-width="1.5"/></svg>`;
   }
+  const LEJOS = 8.64e15;
+  const diaLocal = (t) => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
+  const fecha = (x) => { if (!x) return null; const t = Date.parse(/T/.test(x) ? x : x + 'T12:00:00'); return Number.isFinite(t) ? t : null; };
+  function libera(r, vidas) {
+    const nums = String(r.num ?? '').split('·').map((x) => Number(x.trim())).filter(Number.isFinite), hoy = diaLocal(Date.now());
+    const ventas = vidas.filter((x) => nums.includes(x.id) && x.vender && !x.salida).map((x) => fecha(x.vender)).filter((t) => t != null);
+    const venta = ventas.length ? Math.min(...ventas) : null, fin = fecha(r.cierre_mercado);
+    const bot = venta != null && (fin == null || venta <= fin), t = bot ? venta : fin, valor = Number(r.valor) || 0;
+    const dias = t == null ? null : Math.max(bot ? 0 : -Infinity, Math.round((diaLocal(t) - hoy) / 864e5));
+    const cobro = r.cobrable === true, atrasada = !cobro && dias != null && dias < 0;
+    return { t: cobro ? 0 : t ?? LEJOS, bot, dias, cobro, atrasada, max: cobro || bot ? valor : Number(r.acciones) || 0, valor };
+  }
+  const enDias = (n) => (n === 0 ? 'hoy' : n === 1 ? 'mañana' : `en ${n} d`);
+  const diaLargo = (t, n) => new Date(t).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', ...(n > 180 ? { year: 'numeric' } : {}) });
+  function celdaLibera(L) {
+    if (L.cobro) { const c = celda('Pendiente de cobro', `ya resuelta · ${cp.int(L.valor)} $`, 'num cp-lib'); c.title = 'El mercado ya se resolvió: falta cobrarla.'; return c; }
+    if (L.dias == null) return cell('—', 'num');
+    const c = L.atrasada ? celda('Sin resolver', `su fecha era el ${day(L.t)} · hasta ${cp.int(L.max)} $`, 'num cp-lib cp-pend')
+      : celda(diaLargo(L.t, L.dias), L.bot ? `${enDias(L.dias)} · la vende el bot` : `${enDias(L.dias)} · hasta ${cp.int(L.max)} $`, 'num cp-lib');
+    c.title = L.bot ? `Ese día la vende el bot si antes no se ha resuelto: cobra lo que valga entonces (hoy, ${cp.int(L.valor)} $).`
+      : L.atrasada ? 'Pasó la fecha prevista y el mercado sigue abierto: paga cuando se resuelva.' : `Si sale bien cobras ${cp.int(L.max)} $; si sale mal, 0. Puede pagar antes de esta fecha.`;
+    return c;
+  }
+  const resumenLibera = document.querySelector('.js-libera');
+  function pintaResumen(ls) {
+    const suma = (f) => ls.filter(f).reduce((s, L) => [s[0] + L.max, s[1] + L.valor], [0, 0]), aTiempo = (L, n) => !L.cobro && !L.atrasada && L.dias != null && L.dias <= n;
+    const [s7] = suma((L) => aTiempo(L, 7)), [s30, v30] = suma((L) => aTiempo(L, 30)), [sc] = suma((L) => L.cobro), [sa] = suma((L) => L.atrasada);
+    const b = (t) => { const x = document.createElement('b'); x.textContent = t; return x; };
+    const partes = [];
+    if (sc > 0) partes.push(['pendiente de cobro, ', b(cp.int(sc) + ' $')]);
+    partes.push(['en 7 días, hasta ', b(cp.int(s7) + ' $')], ['en 30 días, hasta ', b(cp.int(s30) + ' $'), ` (hoy valen ${cp.int(v30)} $)`]);
+    if (sa > 0) partes.push(['con la fecha pasada y sin resolver, hasta ', b(cp.int(sa) + ' $')]);
+    resumenLibera.replaceChildren('Dinero que puede volver: ', ...partes.flatMap((x, i) => (i ? [' · ', ...x] : x)), '.');
+    resumenLibera.hidden = false;
+  }
   let vistos = new Map();
   function drawPositions() {
-    const p = dash.data('posiciones');
+    const p = dash.data('posiciones'), dv = dash.data('vidas'), vidas = dv.status === 'ok' ? dv.data : [];
     const body = posTable.querySelector('tbody');
     posTable.querySelectorAll('th[data-field]').forEach((th) => {
       const k = th.dataset.field;
@@ -1423,16 +1458,17 @@
     });
     if (p.status === 'error') {
       const tr = document.createElement('tr'); const td = document.createElement('td');
-      td.colSpan = 15; failedLine(td); tr.append(td); body.replaceChildren(tr); return;
+      td.colSpan = 16; failedLine(td); tr.append(td); body.replaceChildren(tr); return;
     }
     if (p.status !== 'ok') {
       const tr = document.createElement('tr'); const td = document.createElement('td');
-      td.colSpan = 15; td.className = 'dash-skeleton'; td.textContent = '—'; tr.append(td); body.replaceChildren(tr); return;
+      td.colSpan = 16; td.className = 'dash-skeleton'; td.textContent = '—'; tr.append(td); body.replaceChildren(tr); return;
     }
-    const positions = p.data.filter((r) => r.id !== 'ninguna');
+    const positions = p.data.filter((r) => r.id !== 'ninguna').map((r) => { const L = libera(r, vidas); return { ...r, libera: L, libera_t: L.t }; });
+    if (positions.length) pintaResumen(positions.map((r) => r.libera)); else resumenLibera.hidden = true;
     if (!positions.length) {
       const tr = document.createElement('tr'); const td = document.createElement('td');
-      td.colSpan = 15; td.className = 'cp-empty'; td.textContent = 'No tienes posiciones abiertas ahora mismo.'; tr.append(td); body.replaceChildren(tr); return;
+      td.colSpan = 16; td.className = 'cp-empty'; td.textContent = 'No tienes posiciones abiertas ahora mismo.'; tr.append(td); body.replaceChildren(tr); return;
     }
     const { key, dir } = cp.sort;
     const rows = [...positions].sort((a, b) => {
@@ -1464,7 +1500,7 @@
         cell(fmtPrice(r.precio_entrada), 'num opt-col'),
         now, pista,
         cell(fmtUsd(r.invertido), 'num opt-col'),
-        valor, pnl,
+        valor, pnl, celdaLibera(r.libera),
         ...['liquidez', 'volumen_6h', 'volumen_12h', 'volumen_24h', 'interes_abierto', 'capitalizacion'].map((k) => cell(usd0(r[k]), 'num mas-col')),
       );
       return tr;

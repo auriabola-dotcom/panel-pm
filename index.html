@@ -8,11 +8,11 @@
 <meta name="robots" content="noindex, nofollow">
 <title>Panel</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M2 12l4-5 3 3 5-7' fill='none' stroke='%232f6fd0' stroke-width='2'/%3E%3C/svg%3E">
-<script src="tema.js?v=ac01581a86"></script>
+<script src="tema.js?v=b8588467be"></script>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600&amp;display=swap">
-<link rel="stylesheet" href="estilo.css?v=ac01581a86">
-<link rel="stylesheet" href="app.css?v=ac01581a86">
+<link rel="stylesheet" href="estilo.css?v=b8588467be">
+<link rel="stylesheet" href="app.css?v=b8588467be">
 </head>
 <body>
 <main id="puerta">
@@ -74,6 +74,7 @@
       <button type="button" class="cp-mas js-pos-mas" aria-pressed="false">Ver todas las columnas</button>
     </div>
     <div class="cp-recien js-recien" data-source="recientes" role="status" hidden></div>
+    <p class="cp-note cp-libera js-libera" hidden></p>
     <div class="cp-table-wrap">
       <table class="cp-table js-pos" data-source="posiciones" data-row-key="id">
         <thead>
@@ -87,6 +88,7 @@
             <th data-field="invertido" class="num opt-col"><button type="button" data-sort="invertido">Invertido</button></th>
             <th data-field="valor" class="num opt-col"><button type="button" data-sort="valor">Valor</button></th>
             <th data-field="beneficio" class="num"><button type="button" data-sort="beneficio">Ganas</button></th>
+            <th data-field="libera_t" class="num cp-lib"><button type="button" data-sort="libera_t">Se libera</button></th>
             <th data-field="liquidez" class="num mas-col"><button type="button" data-sort="liquidez">Liquidez</button></th>
             <th data-field="volumen_6h" class="num mas-col"><button type="button" data-sort="volumen_6h">Vol. 6 h</button></th>
             <th data-field="volumen_12h" class="num mas-col"><button type="button" data-sort="volumen_12h">Vol. 12 h</button></th>
@@ -100,6 +102,7 @@
     </div>
     <details class="cp-ayuda"><summary>Cómo se lee</summary>
       <p>Toca el nombre de un mercado para ver su historia: la noticia, qué pensó Opus, la compra y cómo se ha movido. «Ahora» es el precio que enseña Polymarket y se mueve solo en cuanto cambia; debajo, cuánto hace del último cambio. La raya va de 0 a 1: ○ es tu compra, ● el precio de ahora (verde si va a favor) y ◆ la probabilidad que dio Opus.</p>
+      <p>«Se libera» es el día en que debería volver el dinero: cuando termina el mercado o, si llega antes, el día en que el bot la vende por la prueba de plazo. Debajo, lo máximo que cobrarías si sale bien (cada acción paga 1 $; si sale mal, 0). Si la vende el bot, cobra lo que valga ese día. Es una fecha orientativa: hay mercados que pagan antes (en cuanto pasa lo que preguntan) y otros que siguen abiertos después de su fecha, hasta que ocurre lo que preguntan; esos salen como «sin resolver». Si ya se resolvió y falta cobrarla, sale «pendiente de cobro».</p>
       <p>Las demás columnas son del mercado entero, de la foto de cada hora de bot-real: liquidez (dinero en órdenes cerca del precio), volumen negociado en 6, 12 y 24 h, interés abierto (cada par SÍ + NO vale 1 $) y capitalización de tu opción.</p>
     </details>
   </section>
@@ -292,8 +295,8 @@
 </div>
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js" integrity="sha512-M7nHCiNUOwFt6Us3r8alutZLm9qMt4s9951uo8jqO4UwJ1hziseL6O3ndFyigx6+LREfZqnhHxYjKRJ8ZQ69DQ==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-<script src="cuentas.js?v=ac01581a86"></script>
-<script src="runtime.js?v=ac01581a86"></script>
-<script type="module" src="puerta.js?v=ac01581a86"></script>
+<script src="cuentas.js?v=b8588467be"></script>
+<script src="runtime.js?v=b8588467be"></script>
+<script type="module" src="puerta.js?v=b8588467be"></script>
 </body>
 </html>
