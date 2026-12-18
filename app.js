@@ -73,8 +73,17 @@
     tipEl.replaceChildren(b, ...lines.filter(Boolean).map((t) => Object.assign(document.createElement('div'), { textContent: t })));
     tipEl.hidden = false;
     const caja = tipEl.parentElement, box = caja.getBoundingClientRect(), w = tipEl.offsetWidth, h = tipEl.offsetHeight;
-    const x = e.clientX - box.left, y = e.clientY - box.top + caja.scrollTop;
-    tipEl.style.left = Math.max(0, Math.min(x + 12, box.width - w)) + 'px';
+    const x = e.clientX - box.left, y = e.clientY - box.top + caja.scrollTop, dentro = (v) => Math.max(0, Math.min(v, box.width - w));
+    if (e.pointerType === 'touch' || e.pointerType === 'pen') {
+      const ALTO = 44;
+      if (e.clientY - ALTO - h >= 0) { tipEl.style.left = dentro(x - w / 2) + 'px'; tipEl.style.top = y - ALTO - h + 'px'; return; }
+      const lado = x + 36 + w <= box.width ? x + 36 : x - 36 - w >= 0 ? x - 36 - w : null;
+      if (lado == null) { tipEl.style.left = dentro(x - w / 2) + 'px'; tipEl.style.top = y + 28 + 'px'; return; }
+      tipEl.style.left = lado + 'px';
+      tipEl.style.top = Math.max(caja.scrollTop - box.top + 4, y - h / 2) + 'px';
+      return;
+    }
+    tipEl.style.left = dentro(x + 12) + 'px';
     tipEl.style.top = (e.clientY + 16 + h > innerHeight ? y - h - 10 : y + 16) + 'px';
   }
   function tip(node, title, ...lines) {
