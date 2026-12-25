@@ -98,14 +98,14 @@
     node.addEventListener('click', fn);
     node.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fn(); } });
   }
-  const NOMBRE = { 182: '6 meses', 365: '1 año', 730: '2 años' }, PRIMER_DIA = Date.parse('2026-09-24');
+  const NOMBRE = { 1: '24 horas', 182: '6 meses', 365: '1 año', 730: '2 años' }, PRIMER_DIA = Date.parse('2026-09-24');
   function corte(params, epocas, resumen) {
     const ahora = Date.parse(resumen?.[0]?.actualizado) || Date.now();
     const ep = params?.epoca ? (epocas ?? []).find((e) => e.id === params.epoca) : null;
     if (ep) return { desde: Date.parse(ep.fecha), ahora, epoca: ep, texto: 'desde ese cambio' };
     const dias = Number(params?.periodo) || 0;
     const nombre = NOMBRE[dias] ?? `${dias} días`, desde = Math.floor((ahora - dias * 864e5) / 36e5) * 36e5;
-    if (dias && desde > PRIMER_DIA) return { desde, ahora, epoca: null, dias, nombre, texto: `en ${dias < 60 ? 'los últimos ' : ''}${nombre}` };
+    if (dias && desde > PRIMER_DIA) return { desde, ahora, epoca: null, dias, nombre, texto: `en ${dias === 1 ? 'las últimas ' : dias < 60 ? 'los últimos ' : ''}${nombre}` };
     return { desde: 0, ahora, epoca: null, texto: 'desde el principio' };
   }
   dash.calc('reloj', { inputs: ['resumen'], title: 'Hora de los datos', description: 'Cuándo se actualizaron los datos, de donde cuentan los periodos, y lo ganado en cerradas.', fn: (resumen) => [{ actualizado: resumen[0]?.actualizado ?? null, ganancia_realizada: resumen[0]?.ganancia_realizada ?? null }] });
@@ -287,6 +287,12 @@
     return out;
   }
   function fechas(t0, t1, caben) {
+    if (t1 - t0 < 36 * 36e5) {
+      const paso = [3, 6, 12].find((k) => (t1 - t0) / 36e5 / k <= caben * 2.2) ?? 12, h = new Date(t0), horas = [];
+      h.setMinutes(0, 0, 0);
+      for (; h.getTime() < t1; h.setHours(h.getHours() + 1)) if (h.getHours() % paso === 0 && h.getTime() > t0) horas.push(h.getTime());
+      return horas;
+    }
     const dias = Math.max(1, Math.ceil((t1 - t0) / 864e5 / caben)), d = new Date(t0), out = [];
     d.setHours(24, 0, 0, 0);
     for (; d.getTime() < t1; d.setDate(d.getDate() + dias)) out.push(d.getTime());
@@ -297,12 +303,12 @@
     const movil = el.clientWidth < 560, h = movil ? 230 : 310, { s, w } = svgFor(el, h, 'Total ganado con el tiempo, en dólares'), id = 'luz' + (++UID);
     const t0 = pts[0].t, t1 = pts[pts.length - 1].t, u = pts[pts.length - 1], vs = pts.map((p) => p.v), a = Math.min(0, ...vs), b = Math.max(0, ...vs), aire = Math.max((b - a) * 0.08, 2);
     const L = movil ? 50 : 60, D = movil ? 10 : 84, pie = h - 26, lo = a - (a < 0 ? aire : 0), hi = b + (b > 0 ? aire : 0), X = lin(t0, t1, L, w - D), Y = lin(lo, hi, pie, 12), y0 = Y(0);
-    const largo = t1 - t0 > 300 * 864e5, color = u.v >= 0 ? 'var(--up)' : 'var(--down)';
+    const largo = t1 - t0 > 300 * 864e5, corto = t1 - t0 < 36 * 36e5, color = u.v >= 0 ? 'var(--up)' : 'var(--down)';
     for (const t of fechas(t0, t1, Math.max(2, Math.floor((w - L - D) / 120)))) {
       const x = X(t);
       if (x < L + 24 || x > w - D - 20) continue;
       S('line', { x1: x, x2: x, y1: 12, y2: pie, stroke: 'var(--cds-chart-grid)', 'stroke-dasharray': '2 4' }, s);
-      S('text', { x, y: h - 6, 'text-anchor': 'middle', class: 'num', text: largo ? MES(t) : day(t) }, s);
+      S('text', { x, y: h - 6, 'text-anchor': 'middle', class: 'num', text: largo ? MES(t) : corto && new Date(t).getHours() ? `${new Date(t).getHours()}:00` : day(t) }, s);
     }
     for (const v of alturas(lo, hi)) {
       if (v !== 0 && Math.abs(Y(v) - y0) < 14) continue;
@@ -609,7 +615,7 @@
       const p = dash.params(), c = cp.corte(p, epocas, resumen), papel = p.modo === 'papel', r = resumen[0];
       const reales = senales.filter((s) => s.clase === 'real' && Date.parse(s.fecha) >= c.desde);
       const primera = papel ? Math.min(...senales.map((s) => Date.parse(s.fecha))) : Math.min(...operaciones.filter((o) => o.fecha).map((o) => Date.parse(o.fecha)));
-      const dias = (c.ahora - (c.desde || primera)) / 864e5, corto = dias < 1;
+      const dias = (c.ahora - (c.desde || primera)) / 864e5, corto = dias < 1.05;
       const enDias = corto ? `en ${Math.max(1, Math.round(dias * 24))} h` : `en ${cp.dec(dias, dias < 10 ? 1 : 0)} días`;
       const est = reales.map((s) => ({ s, st: cp.estado(s, papel ? 'papel' : 'dinero') }));
       const n = (st) => est.filter((x) => x.st === st).length;

@@ -95,7 +95,7 @@
     $('pulso').lastElementChild.textContent = `hace ${s} s`;
   }
   setInterval(pintarEstado, 15e3); setInterval(pintarPulso, 1000);
-  const VERSION = '49af76a18f', lee = (k) => { try { return sessionStorage.getItem(k); } catch { return null; } }, guarda = (k, v) => { try { sessionStorage.setItem(k, v); } catch {  } };
+  const VERSION = '01125a90bd', lee = (k) => { try { return sessionStorage.getItem(k); } catch { return null; } }, guarda = (k, v) => { try { sessionStorage.setItem(k, v); } catch {  } };
   let mirando = false;
   async function mirarVersion() {
     if (mirando || VERSION.startsWith('__')) return;
