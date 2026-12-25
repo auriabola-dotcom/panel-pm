@@ -79,6 +79,14 @@
   .cp-matriz tbody th.cp-corte-precio { padding-top: 24px; font-weight: 600; text-align: left; }
   .cp-matriz .cp-suma :is(th, td) { font-weight: 600; border-bottom: 0; }
   @media (max-width: 640px) { .cp-matriz, .cp-matriz tbody th { font-size: .75rem; } .cp-matriz small { font-size: .6875rem; } .cp-table.cp-matriz :is(th, td) { padding-inline: 4px; } .cp-table.cp-matriz tbody th { white-space: normal; } }
+  .cp-matriz .cp-entra { display: inline-block; margin-top: 4px; padding: 1px 7px; border: 1px solid var(--color-border-line); border-radius: 999px; color: var(--color-fg); }
+  .cp-matriz .cp-entra.cp-no { border-color: transparent; padding-inline: 0; color: var(--color-fg-muted); }
+  .cp-matriz td .cp-entra-linea { display: block; }
+  .cp-reglas-tipo { margin: 20px 0 0; font-size: .875rem; }
+  .cp-reglas-tipo p { margin: 0 0 12px; color: var(--color-fg-muted); max-width: 75ch; }
+  .cp-reglas-tipo dt { font-weight: 600; }
+  .cp-reglas-tipo dd { margin: 0 0 10px; color: var(--color-fg-muted); max-width: 75ch; }
+  @media (max-width: 640px) { .cp-matriz .cp-entra { padding-inline: 5px; } }
   .cp-canales tbody th { font-size: .875rem; color: var(--color-fg); border-bottom: 0; padding-bottom: 0; overflow-wrap: anywhere; white-space: normal; }
   .cp-canales tbody th.cp-corte-precio { padding: 24px 0 6px; font-weight: 600; border-bottom: 1px solid var(--color-border-line); }
   .cp-canales tr.cp-cifras-canal td { border-bottom: 0; padding-bottom: 0; }

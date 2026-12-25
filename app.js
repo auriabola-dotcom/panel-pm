@@ -862,6 +862,13 @@
     const c = cuenta(xs), r = Math.round(c.suma);
     return conAbiertas(celda(r === 0 ? '0 $' : fmtSignedUsd(r).replace(/,00(?=\D|$)/, ''), `${c.ganan} de ${c.n}`, r > 0 ? 'up' : r < 0 ? 'down' : ''), c.abiertas);
   };
+  const conEntra = (td, como) => {
+    if (!como) return td;
+    const linea = document.createElement('span'); linea.className = 'cp-entra-linea';
+    linea.append(Object.assign(document.createElement('small'), { textContent: como, className: `cp-entra${como === 'no entra' ? ' cp-no' : ''}` }));
+    td.append(linea);
+    return td;
+  };
   on(() => {
     const src = dash.data('senales'), pos = dash.data('posiciones'), ley = dash.data('leyenda'), dinero = modo() === 'dinero';
     const box = document.querySelector('.js-matriz'), frase = document.querySelector('.js-matriz-frase');
@@ -871,7 +878,7 @@
     document.querySelector('.js-matriz-nota').textContent = (dinero
       ? 'Las compras con dinero, en dólares: lo ya cobrado y, en las abiertas, lo que van ganando ahora (lo mismo que «Ganas» en las posiciones). Lo que vendiste a mano cuenta por lo que sacaste.'
       : 'En papel: 100 $ en cada REAL de Python, llevara dinero o no, con las comisiones restadas. Las abiertas, a lo que pagan hoy.')
-      + ' Debajo de cada cifra, cuántas ganan, cuántas hubo y cuántas siguen abiertas («ab.»), que todavía pueden cambiar. Cuenta siempre desde el mismo día, el de las reglas de compra de ahora, y no cambia con el periodo de arriba. Con menos de 10 compras en una casilla, puede ser suerte.';
+      + ' Debajo de cada cifra, cuántas ganan, cuántas hubo y cuántas siguen abiertas («ab.»), que todavía pueden cambiar. Cuenta siempre desde el mismo día, el de las reglas de compra de ahora, y no cambia con el periodo de arriba. La etiqueta de cada casilla dice con cuánto dinero real entraría hoy una compra así, aunque las de antes entraran de otra forma. Con menos de 10 compras en una casilla, puede ser suerte.';
     const cargando = src.status === 'loading' || ley.status === 'loading' || (dinero && pos.status === 'loading');
     box.classList.toggle('dash-skeleton', cargando);
     if (!cargando && ley.status === 'ok' && !aj) { frase.textContent = ''; emptyLine(box, 'Aún no ha llegado este dato.'); return; }
@@ -890,15 +897,21 @@
     table.className = 'cp-table cp-matriz';
     hr.append(th('Confianza', 'col'), ...CONF.map((c) => th(c === CONF.at(-1) ? `${c} o más` : c === CONF[0] && xs.some((x) => x.conf < c) ? `${c} o menos` : String(c), 'col')), th('Total', 'col'));
     head.append(hr); table.append(head);
-    const fila = (texto, ys, cls) => { const tr = document.createElement('tr'); if (cls) tr.className = cls; tr.append(th(texto, 'row'), ...CONF.map((c) => casilla(ys.filter(col(c)))), casilla(ys)); return tr; };
-    for (const [titulo, cabe] of PRECIOS) {
+    const fila = (texto, ys, cls, entra) => { const tr = document.createElement('tr'); if (cls) tr.className = cls; tr.append(th(texto, 'row'), ...CONF.map((c, i) => conEntra(casilla(ys.filter(col(c))), entra?.[i])), casilla(ys)); return tr; };
+    for (const [i, [titulo, cabe]] of PRECIOS.entries()) {
       const body = document.createElement('tbody'), ys = xs.filter((x) => cabe(x.precio)), tr = document.createElement('tr'), cab = th(titulo, 'rowgroup', 'cp-corte-precio');
       cab.colSpan = CONF.length + 2; tr.append(cab);
-      body.append(tr, ...tipos.map((k) => fila(nombre(k), ys.filter((x) => x.tipo === k))), fila('Total', ys, 'cp-suma'));
+      body.append(tr, ...tipos.map((k) => fila(nombre(k), ys.filter((x) => x.tipo === k), '', aj.entra?.[k]?.[i ? 'menos' : 'mas'])), fila('Total', ys, 'cp-suma'));
       table.append(body);
     }
     const wrap = document.createElement('div'); wrap.className = 'cp-table-wrap'; wrap.append(table);
     box.replaceChildren(wrap);
+    if (aj.reglas) {
+      const caja = document.createElement('div'), dl = document.createElement('dl'), el = (t, texto) => Object.assign(document.createElement(t), { textContent: texto });
+      caja.className = 'cp-reglas-tipo'; dl.style.margin = 0;
+      for (const k of tipos) if (aj.reglas[k]) dl.append(el('dt', nombre(k)), el('dd', aj.reglas[k]));
+      caja.append(el('p', aj.comunes), dl); box.append(caja);
+    }
   });
 })();
 (() => {
