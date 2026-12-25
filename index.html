@@ -8,11 +8,11 @@
 <meta name="robots" content="noindex, nofollow">
 <title>Panel</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M2 12l4-5 3 3 5-7' fill='none' stroke='%232f6fd0' stroke-width='2'/%3E%3C/svg%3E">
-<script src="tema.js?v=01125a90bd"></script>
+<script src="tema.js?v=60aca58bdb"></script>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600&amp;display=swap">
-<link rel="stylesheet" href="estilo.css?v=01125a90bd">
-<link rel="stylesheet" href="app.css?v=01125a90bd">
+<link rel="stylesheet" href="estilo.css?v=60aca58bdb">
+<link rel="stylesheet" href="app.css?v=60aca58bdb">
 </head>
 <body>
 <main id="puerta">
@@ -186,6 +186,30 @@
       </div>
       <div class="cp-viz js-suerte" data-source="senales"></div>
     </section>
+    <section class="cp-card" id="matriz">
+      <div class="cp-card-head">
+        <h2 class="cp-card-title">¿Qué tipo de entrada gana, y con qué confianza?</h2>
+        <p class="cp-ans js-matriz-frase" data-source="senales posiciones"></p>
+        <details class="cp-ayuda"><summary>Cómo se lee</summary><p class="js-matriz-nota"></p></details>
+      </div>
+      <div class="js-matriz" data-source="senales posiciones leyenda"></div>
+    </section>
+    <section class="cp-card" id="canales">
+      <div class="cp-card-head">
+        <h2 class="cp-card-title">¿Cómo está cada canal, y por qué?</h2>
+        <p class="cp-ans js-canales-frase" data-source="leyenda"></p>
+        <details class="cp-ayuda"><summary>Cómo se lee</summary><p>«Con dinero» es lo que ha ganado o perdido el bot con las compras de ese canal: lo cobrado y, en las abiertas, lo que van ganando ahora. «En papel» son 100 $ en cada compra del bot de Python y en cada sombra que habría sido compra si el canal llevara dinero. Debajo, cuántas ganan y cuántas hubo. La última línea dice si el canal sigue vivo y cuánto se lee; en rojo, si lleva dinero y hace más de 3 días que no publica. Cuenta desde el 24 de septiembre y no cambia con el periodo de arriba. Con menos de 10 compras, puede ser suerte.</p></details>
+      </div>
+      <div class="js-canales" data-source="leyenda senales posiciones"></div>
+    </section>
+    <section class="cp-card" id="reglas">
+      <div class="cp-card-head">
+        <h2 class="cp-card-title">Lo que dejan fuera las reglas, ¿habría ganado?</h2>
+        <p class="cp-ans js-reglas-frase" data-source="senales leyenda"></p>
+        <details class="cp-ayuda"><summary>Cómo se lee</summary><p>Cada fila es un motivo por el que no se puso dinero, y lo que habría dado con 100 $ en cada una. En rojo, la regla ahorró dinero. En verde, dejó escapar dinero y conviene mirarla. Solo están las que tienen resultado; las abiertas, a lo que pagan hoy. Las de canales en sombra están en la tabla de canales. Con menos de 10 casos, puede ser suerte. No cambia con el periodo de arriba.</p></details>
+      </div>
+      <div class="js-reglas" data-source="senales leyenda"></div>
+    </section>
     <section class="cp-card" id="temas" data-source="temas" hidden></section>
     <section class="cp-card" id="embudo">
       <div class="cp-card-head">
@@ -295,8 +319,8 @@
 </div>
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js" integrity="sha512-M7nHCiNUOwFt6Us3r8alutZLm9qMt4s9951uo8jqO4UwJ1hziseL6O3ndFyigx6+LREfZqnhHxYjKRJ8ZQ69DQ==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-<script src="cuentas.js?v=01125a90bd"></script>
-<script src="runtime.js?v=01125a90bd"></script>
-<script type="module" src="puerta.js?v=01125a90bd"></script>
+<script src="cuentas.js?v=60aca58bdb"></script>
+<script src="runtime.js?v=60aca58bdb"></script>
+<script type="module" src="puerta.js?v=60aca58bdb"></script>
 </body>
 </html>

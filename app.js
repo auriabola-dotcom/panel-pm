@@ -852,6 +852,144 @@
 })();
 (() => {
 
+  const { fmtSignedUsd, dec, celda, int, modo, on, failedLine, emptyLine } = window.cp;
+  const nombre = (id) => id.replace('REAL_', '').replace(/_/g, ' ').toLowerCase().replace(/^./, (c) => c.toUpperCase());
+  const th = (texto, scope, cls) => { const e = document.createElement('th'); e.scope = scope; e.textContent = texto; if (cls) e.className = cls; return e; };
+  const cuenta = (xs) => ({ n: xs.length, ganan: xs.filter((x) => x.v > 0).length, suma: xs.reduce((a, x) => a + x.v, 0), abiertas: xs.filter((x) => x.abierta).length });
+  const conAbiertas = (td, n) => { if (n) td.append(Object.assign(document.createElement('small'), { textContent: `${n} ab.` })); return td; };
+  const casilla = (xs) => {
+    if (!xs.length) return celda('—', null, 'cp-tenue');
+    const c = cuenta(xs), r = Math.round(c.suma);
+    return conAbiertas(celda(r === 0 ? '0 $' : fmtSignedUsd(r).replace(/,00(?=\D|$)/, ''), `${c.ganan} de ${c.n}`, r > 0 ? 'up' : r < 0 ? 'down' : ''), c.abiertas);
+  };
+  on(() => {
+    const src = dash.data('senales'), pos = dash.data('posiciones'), ley = dash.data('leyenda'), dinero = modo() === 'dinero';
+    const box = document.querySelector('.js-matriz'), frase = document.querySelector('.js-matriz-frase');
+    const aj = ley.status === 'ok' ? ley.data.find((l) => l.grupo === 'ajuste' && l.id === 'matriz') : null;
+    const DESDE = Date.parse(aj?.desde), CONF = aj?.confianzas ?? [], corte = Number(aj?.corte), dia = aj ? new Date(DESDE).toLocaleDateString('es-ES', { day: 'numeric', month: 'long', timeZone: 'Europe/Madrid' }) : '';
+    const PRECIOS = [[`Compradas a más de ${dec(corte, 2)}`, (p) => p > corte], [`Compradas a ${dec(corte, 2)} o menos`, (p) => p <= corte]];
+    document.querySelector('.js-matriz-nota').textContent = (dinero
+      ? 'Las compras con dinero, en dólares: lo ya cobrado y, en las abiertas, lo que van ganando ahora (lo mismo que «Ganas» en las posiciones). Lo que vendiste a mano cuenta por lo que sacaste.'
+      : 'En papel: 100 $ en cada REAL de Python, llevara dinero o no, con las comisiones restadas. Las abiertas, a lo que pagan hoy.')
+      + ' Debajo de cada cifra, cuántas ganan, cuántas hubo y cuántas siguen abiertas («ab.»), que todavía pueden cambiar. Cuenta siempre desde el mismo día, el de las reglas de compra de ahora, y no cambia con el periodo de arriba. Con menos de 10 compras en una casilla, puede ser suerte.';
+    const cargando = src.status === 'loading' || ley.status === 'loading' || (dinero && pos.status === 'loading');
+    box.classList.toggle('dash-skeleton', cargando);
+    if (!cargando && ley.status === 'ok' && !aj) { frase.textContent = ''; emptyLine(box, 'Aún no ha llegado este dato.'); return; }
+    if (cargando || src.status !== 'ok' || ley.status !== 'ok' || (dinero && pos.status !== 'ok')) { frase.textContent = ''; if (cargando) box.replaceChildren(); else failedLine(box); return; }
+    const va = new Map();
+    if (dinero) for (const p of pos.data) for (const k of String(p.num ?? '').split('·').map(Number).filter((x) => x > 0)) va.set(k, p.beneficio);
+    const todas = src.data.filter((r) => r.clase === 'real' && Date.parse(r.fecha) >= DESDE && (!dinero || r.dinero === 'con_dinero' || r.dinero === 'vendida_a_mano'))
+      .map((r) => ({ tipo: r.tipo, conf: r.confianza, precio: r.precio, abierta: dinero ? Boolean(r.dinero_abierta) : Boolean(r.abierta), v: !dinero ? r.papel_pct : r.dinero_abierta ? va.get(Number(r.num)) : r.ganancia_usd }));
+    const xs = todas.filter((x) => Number.isFinite(x.v) && x.conf != null && x.precio != null), fuera = todas.length - xs.length;
+    if (!xs.length) { frase.textContent = ''; emptyLine(box, `Ninguna compra desde el ${dia}.`); return; }
+    const t = cuenta(xs);
+    frase.textContent = `${int(t.n)} ${dinero ? 'compras con dinero' : 'REAL en papel'} desde el ${dia}: ${int(t.ganan)} ganan y en total ${t.suma < 0 ? 'pierden' : 'ganan'} ${int(Math.abs(t.suma))} $.${fuera ? ` ${int(fuera)} sin contar, por falta de datos.` : ''}`;
+    const tipos = [...new Set([...ley.data.filter((l) => l.grupo === 'real').map((l) => l.id), ...xs.map((x) => x.tipo)])];
+    const col = (c) => (x) => Math.min(CONF.at(-1), Math.max(CONF[0], x.conf)) === c;
+    const table = document.createElement('table'), head = document.createElement('thead'), hr = document.createElement('tr');
+    table.className = 'cp-table cp-matriz';
+    hr.append(th('Confianza', 'col'), ...CONF.map((c) => th(c === CONF.at(-1) ? `${c} o más` : c === CONF[0] && xs.some((x) => x.conf < c) ? `${c} o menos` : String(c), 'col')), th('Total', 'col'));
+    head.append(hr); table.append(head);
+    const fila = (texto, ys, cls) => { const tr = document.createElement('tr'); if (cls) tr.className = cls; tr.append(th(texto, 'row'), ...CONF.map((c) => casilla(ys.filter(col(c)))), casilla(ys)); return tr; };
+    for (const [titulo, cabe] of PRECIOS) {
+      const body = document.createElement('tbody'), ys = xs.filter((x) => cabe(x.precio)), tr = document.createElement('tr'), cab = th(titulo, 'rowgroup', 'cp-corte-precio');
+      cab.colSpan = CONF.length + 2; tr.append(cab);
+      body.append(tr, ...tipos.map((k) => fila(nombre(k), ys.filter((x) => x.tipo === k))), fila('Total', ys, 'cp-suma'));
+      table.append(body);
+    }
+    const wrap = document.createElement('div'); wrap.className = 'cp-table-wrap'; wrap.append(table);
+    box.replaceChildren(wrap);
+  });
+})();
+(() => {
+
+  const { fmtSignedUsd, celda, int, hace, on, failedLine, emptyLine } = window.cp;
+  const ESTADOS = [['entero', 'Con dinero, entero'], ['mitad', 'Con dinero, a la mitad'], ['sombra', 'En sombra: se mide, sin dinero'], ['apagado', 'Apagados']];
+  const con = (tag, texto, cls) => { const e = document.createElement(tag); e.textContent = texto; if (cls) e.className = cls; return e; };
+  const casilla = (vs) => {
+    if (!vs.length) return celda('—', null, 'num cp-tenue');
+    const r = Math.round(vs.reduce((a, v) => a + v, 0));
+    return celda(r === 0 ? '0 $' : fmtSignedUsd(r).replace(/,00(?=\D|$)/, ''), `${vs.filter((v) => v > 0).length} de ${vs.length}`, `num ${r > 0 ? 'up' : r < 0 ? 'down' : ''}`);
+  };
+  on(() => {
+    const ley = dash.data('leyenda'), sen = dash.data('senales'), pos = dash.data('posiciones'), todo = [ley, sen, pos];
+    const box = document.querySelector('.js-canales'), frase = document.querySelector('.js-canales-frase');
+    const cargando = todo.some((x) => x.status === 'loading');
+    box.classList.toggle('dash-skeleton', cargando);
+    if (cargando || todo.some((x) => x.status !== 'ok')) { frase.textContent = ''; if (cargando) box.replaceChildren(); else failedLine(box); return; }
+    const canales = ley.data.filter((l) => l.grupo === 'canal');
+    if (!canales.length) { frase.textContent = ''; emptyLine(box, 'Aún no ha llegado la lista de canales.'); return; }
+    const va = new Map();
+    for (const p of pos.data) for (const k of String(p.num ?? '').split('·').map(Number).filter((x) => x > 0)) va.set(k, p.beneficio);
+    const por = new Map(canales.map((c) => [c.nombre, { ...c, dinero: [], papel: [] }]));
+    for (const r of sen.data) {
+      const c = por.get(r.canal);
+      if (!c) continue;
+      const v = r.dinero === 'con_dinero' || r.dinero === 'vendida_a_mano' ? (r.dinero_abierta ? va.get(Number(r.num)) : r.ganancia_usd) : null;
+      if (Number.isFinite(v)) c.dinero.push(v);
+      if ((r.clase === 'real' || r.estrella) && Number.isFinite(r.papel_pct)) c.papel.push(r.papel_pct);
+    }
+    const suma = (vs) => vs.reduce((a, v) => a + v, 0), de = (e) => [...por.values()].filter((c) => c.estado === e);
+    frase.textContent = `${de('entero').length} con dinero entero, ${de('mitad').length} a la mitad, ${de('sombra').length} en sombra y ${de('apagado').length} apagados.`;
+    const table = con('table', '', 'cp-table cp-canales'), head = document.createElement('thead'), hr = document.createElement('tr');
+    hr.append(con('th', 'Canal'), con('th', 'Con dinero', 'num'), con('th', 'En papel', 'num')); head.append(hr); table.append(head);
+    for (const [e, titulo] of ESTADOS) {
+      const cs = de(e).sort((a, b) => suma(b.dinero) - suma(a.dinero) || suma(b.papel) - suma(a.papel) || a.nombre.localeCompare(b.nombre));
+      if (!cs.length) continue;
+      const body = document.createElement('tbody'), tr = document.createElement('tr'), cab = con('th', `${titulo} (${int(cs.length)})`, 'cp-corte-precio');
+      cab.colSpan = 3; cab.scope = 'rowgroup'; tr.append(cab); body.append(tr);
+      for (const c of cs) {
+        const f = document.createElement('tr'), g = document.createElement('tr'), n = con('th', c.nombre), p = con('td', c.cuando, 'cp-porque');
+        const ult = Date.parse(c.ultimo), dias = (Date.now() - ult) / 864e5;
+        if (c.mensajes_7d != null) p.append(con('small', `${Number.isFinite(ult) ? `Último mensaje ${hace(ult)}` : 'Sin mensajes todavía'} · en 7 días, ${int(c.mensajes_7d)} ${c.mensajes_7d === 1 ? 'mensaje' : 'mensajes'} y ${int(c.leidos_7d)} ${c.leidos_7d === 1 ? 'leído' : 'leídos'} por la IA`, dias > 3 && (e === 'entero' || e === 'mitad') ? 'down' : ''));
+        n.scope = 'row'; p.colSpan = 3; f.className = 'cp-cifras-canal';
+        f.append(n, casilla(c.dinero), casilla(c.papel)); g.append(p); body.append(f, g);
+      }
+      table.append(body);
+    }
+    const wrap = con('div', '', 'cp-table-wrap'); wrap.append(table);
+    box.replaceChildren(wrap);
+  });
+})();
+(() => {
+
+  const { fmtSignedUsd, celda, int, on, failedLine, emptyLine } = window.cp;
+  on(() => {
+    const sen = dash.data('senales'), ley = dash.data('leyenda'), box = document.querySelector('.js-reglas'), frase = document.querySelector('.js-reglas-frase');
+    const cargando = sen.status === 'loading' || ley.status === 'loading';
+    box.classList.toggle('dash-skeleton', cargando);
+    frase.textContent = '';
+    if (cargando) { box.replaceChildren(); return; }
+    if (sen.status !== 'ok' || ley.status !== 'ok') { failedLine(box); return; }
+    const desde = Date.parse(ley.data.find((l) => l.grupo === 'ajuste' && l.id === 'matriz')?.desde), por = new Map();
+    for (const r of sen.data) {
+      if (!(Date.parse(r.fecha) >= desde) || !Number.isFinite(r.papel_pct)) continue;
+      const sinDinero = r.clase === 'real' && r.dinero === 'real_sin_dinero';
+      if (!sinDinero && (r.clase !== 'sombra' || r.motivo === 'canal_prueba')) continue;
+      const k = sinDinero ? `Sin dinero en bot-real: ${r.sin_dinero}` : r.motivo_texto;
+      if (!por.has(k)) por.set(k, []);
+      por.get(k).push(r);
+    }
+    if (!por.size) { emptyLine(box, 'Todavía nada que contar.'); return; }
+    const suma = (rs) => rs.reduce((a, r) => a + r.papel_pct, 0), todas = [...por.values()].flat(), total = suma(todas);
+    frase.textContent = `Las ${int(todas.length)} que se quedaron fuera habrían ${total < 0 ? 'perdido' : 'ganado'} ${int(Math.abs(total))} $ con 100 $ en cada una.`;
+    const table = document.createElement('table'), head = document.createElement('thead'), hr = document.createElement('tr'), body = document.createElement('tbody');
+    table.className = 'cp-table cp-matriz';
+    for (const t of ['Motivo', 'Habrían ganado', 'Habrían dado']) hr.append(Object.assign(document.createElement('th'), { textContent: t, scope: 'col' }));
+    head.append(hr);
+    for (const [k, rs] of [...por].sort((a, b) => b[1].length - a[1].length)) {
+      const tr = document.createElement('tr'), v = Math.round(suma(rs)), ab = rs.filter((r) => r.abierta).length;
+      tr.append(Object.assign(document.createElement('th'), { textContent: k, scope: 'row' }), celda(`${rs.filter((r) => r.papel_pct > 0).length} de ${rs.length}`, ab ? `${ab} ${ab === 1 ? 'abierta' : 'abiertas'}` : null),
+        celda(v === 0 ? '0 $' : fmtSignedUsd(v).replace(/,00(?=\D|$)/, ''), null, v > 0 ? 'up' : v < 0 ? 'down' : ''));
+      body.append(tr);
+    }
+    table.append(head, body);
+    const wrap = document.createElement('div'); wrap.className = 'cp-table-wrap'; wrap.append(table);
+    box.replaceChildren(wrap);
+  });
+})();
+(() => {
+
   const { S, svgFor, tip, hideTip, pct, dec, int, fmtSignedUsd, fmtPrice, fmtWhen, corteAhora, estado, sinTexto, on, failedLine, emptyLine } = window.cp;
   const QUIETO = matchMedia('(prefers-reduced-motion: reduce)');
   const VISTAS = [['opus', 'Qué dijo Opus'], ['python', 'Qué hizo Python'], ['bot', 'Qué hizo bot-real'], ['fin', 'Cómo acabó']];
