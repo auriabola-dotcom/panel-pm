@@ -509,7 +509,7 @@
 })();
 (() => {
 
-  const { S, svgFor, tip, pct, fmtSignedUsd, corteAhora, modo, estado, on, failedLine, emptyLine } = window.cp;
+  const { S, svgFor, tip, pct, fmtSignedUsd, fmtPrice, corteAhora, modo, estado, on, failedLine, emptyLine } = window.cp;
   const DINERO_REAL = '2026-10-21';
   const ORDEN = { gana: 0, pierde: 1, va_gana: 2, va_pierde: 3, abierta: 4, sindato: 5, sin: 6 };
   const COLOR = { gana: 'var(--up)', pierde: 'var(--down)', va_gana: 'var(--up)', va_pierde: 'var(--down)', abierta: 'var(--accent)', sindato: 'none', sin: 'var(--ghost)' };
@@ -538,7 +538,7 @@
       [...dd.items].sort((a, b) => ORDEN[a.st] - ORDEN[b.st]).forEach((it, k) => {
         const { o, lado, fill, fo, stroke, sw } = pinta(it.st, c);
         const q = S('rect', { x: x + o, y: base - (k + 1) * c + o, width: lado, height: lado, rx: 2, fill, ...(fo ? { 'fill-opacity': fo } : {}), stroke, 'stroke-width': sw, 'pointer-events': 'all' }, s);
-        tip(q, `${df.format(dt)} · #${it.r.num}`, it.r.mercado, d.dice(it));
+        tip(q, `${df.format(dt)} · #${it.r.num}`, it.r.mercado, ...d.dice(it));
       });
       if (pocos ? i === 0 || (i === d.days.length - 1 && i > 3) : dt.getUTCDay() === 1) S('text', { x, y: base + 14, class: 'num', text: df.format(dt) }, s);
       if (d.flag === dd.date) {
@@ -556,6 +556,17 @@
     }
     pane.scrollLeft = d.scroll ?? pane.scrollWidth;
   }
+  const SIN_PORQUE = { plazo: 'acaba demasiado tarde', 'sin vendedores': 'no había bastante a la venta', tope: 'tope de compras juntas', 'confianza baja': 'confianza baja', otro: 'otro motivo' };
+  const ficha = (r) => [[`${r.tipo_emoji ? r.tipo_emoji + ' ' : ''}${String(r.tipo ?? '').replace(/^REAL_/, '').replace(/_/g, ' ')}`, r.confianza == null ? '' : `confianza ${r.confianza}`, r.precio == null ? '' : `a ${fmtPrice(r.precio)}`].filter(Boolean).join(' · '), `Canal: ${r.canal ?? 'sin apuntar'}`];
+  const enPapel = (r) => (r.papel_pct == null ? 'En papel, sin dato' : `En papel, ${r.abierta ? 'va' : 'cerró en'} ${pct(r.papel_pct, 1)}`);
+  const conDinero = (r, va) => {
+    const st = estado(r, 'dinero');
+    if (st === 'sin') return r.dinero === 'antes_bot_real' ? 'Sin dinero: de antes de bot-real' : `Sin dinero: ${SIN_PORQUE[r.sin_dinero] ?? r.sin_dinero ?? 'no se sabe por qué'}`;
+    const puso = r.entro_usd == null ? 'Con dinero' : `Con dinero (${Math.round(r.entro_usd)} $)`;
+    if (st !== 'abierta') return `${puso}, ${DICE[st]}${r.ganancia_usd == null ? '' : ': ' + fmtSignedUsd(r.ganancia_usd)}`;
+    if (va == null || !Number.isFinite(va)) return `${puso}, sigue abierta, sin precio ahora`;
+    return va === 0 ? `${puso}, sigue abierta y vale lo mismo que al comprarla` : `${puso}, ${DICE[va > 0 ? 'va_gana' : 'va_pierde']}: ${fmtSignedUsd(va)}`;
+  };
   const local = (t) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
   on(() => {
     const src = dash.data('senales'), c = corteAhora(), m = modo(), dinero = m === 'dinero', ok = src.status === 'ok';
@@ -594,11 +605,8 @@
         days, flag: DINERO_REAL,
         scroll: pane && box.dataset.firma === firma ? pane.scrollLeft : null,
         label: dinero ? 'REAL por día: con dinero y ganaron, con dinero y perdieron, abiertas y sin dinero' : 'REAL por día en papel: ganaron, perdieron y abiertas',
-        key: [['gana', 'ganó'], ['pierde', 'perdió'], ['va_gana', 'abierta, va ganando'], ['va_pierde', 'abierta, va perdiendo'], ...(nv('abierta') ? [['abierta', 'abierta']] : []), ...(n('sindato') ? [['sindato', 'sin dato']] : []), ...(dinero ? [['sin', 'sin dinero']] : [])],
-        dice: ({ r, st }) => dinero
-          ? (st === 'sin' ? (r.dinero === 'antes_bot_real' ? 'De antes de bot-real: sin dinero' : `Sin dinero: ${r.sin_dinero ?? 'no se sabe'}`)
-            : ABIERTA.has(st) ? `Con dinero, ${DICE[st]}: va ${fmtSignedUsd(vaDe(r))}` : `Con dinero, ${DICE[st]}${r.ganancia_usd == null ? '' : ': ' + fmtSignedUsd(r.ganancia_usd)}`)
-          : `En papel, ${DICE[st]}${r.papel_pct == null ? '' : ': ' + pct(r.papel_pct, 1)}`,
+        key: [['gana', 'ganó'], ['pierde', 'perdió'], ['va_gana', 'abierta, va ganando'], ['va_pierde', 'abierta, va perdiendo'], ...(nv('abierta') ? [['abierta', dinero ? 'abierta, sin ganar ni perder' : 'abierta']] : []), ...(n('sindato') ? [['sindato', 'sin dato']] : []), ...(dinero ? [['sin', 'sin dinero']] : [])],
+        dice: ({ r }) => { const p = [conDinero(r, vaPor.get(Number(r.num))), enPapel(r)]; return [...ficha(r), ...(dinero ? p : p.reverse())]; },
       });
       box.dataset.firma = box.clientWidth ? firma : '';
     });
