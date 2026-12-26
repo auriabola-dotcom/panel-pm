@@ -204,6 +204,15 @@
   .cp-tema ul { list-style: none; margin: 0; padding: 0 0 8px; display: grid; gap: 8px; font-size: .875rem; }
   .cp-tema li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 16px; overflow-wrap: anywhere; }
   .cp-tema li > :last-child { white-space: nowrap; color: var(--color-fg-muted); }
+  .cp-prueba summary b.up, .cp-prueba li .up { color: var(--color-ok); } .cp-prueba summary b.down, .cp-prueba li .down { color: var(--color-bad); }
+  .cp-prueba li { grid-template-columns: minmax(0, 1fr) minmax(0, max-content); }
+  .cp-prueba li > :last-child { white-space: normal; text-align: right; max-width: 46vw; }
+  .cp-avance-f { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+  .cp-avance { flex: none; width: 96px; height: 4px; border-radius: 2px; background: var(--color-border-line); overflow: hidden; }
+  .cp-avance i { display: block; height: 100%; border-radius: 2px; background: var(--c1); }
+  .cp-fechas { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 6px; font-size: .875rem; }
+  .cp-fechas li { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr) auto; gap: 0 12px; align-items: baseline; }
+  .cp-fechas small { color: var(--color-fg-muted); font-size: .75rem; white-space: nowrap; }
   .cp-tema p { margin: 0; padding-bottom: 14px; font-size: .8125rem; color: var(--color-fg-muted); }
   #tip { position: absolute; z-index: 10; pointer-events: none; background: var(--color-fg); color: var(--color-bg); font-size: 12px; line-height: 1.4; padding: 7px 10px; border-radius: 8px; max-width: 260px; width: max-content; }
   #tip[hidden] { display: none; }

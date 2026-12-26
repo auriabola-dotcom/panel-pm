@@ -2125,6 +2125,51 @@
 })();
 (() => {
 
+  const { day, int } = window.cp;
+  const caja = document.getElementById('pruebas'), VER = 3, abiertos = new Set(); let todas = false;
+  const el = (tag, cls, ...hijos) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...hijos.filter((h) => h != null)); return e; };
+  const junto = (t) => String(t ?? '').replace(/ (?=[%$])/g, '\u00a0');
+  const recuerda = (d, id) => { d.open = abiertos.has(id); d.addEventListener('toggle', () => { if (d.open) abiertos.add(id); else abiertos.delete(id); }); return d; };
+  const ORDEN = { mal: 0, ojo: 1, ok: 2 }, GRUPOS = [['dinero', 'Con dinero'], ['papel', 'En papel, sin dinero']];
+  function falta(t) {
+    const n = Math.round((new Date(t).setHours(12, 0, 0, 0) - new Date().setHours(12, 0, 0, 0)) / 864e5);
+    return n < 0 ? 'ya ha pasado' : n === 0 ? 'hoy' : n === 1 ? 'mañana' : `en ${n} días`;
+  }
+  function barra({ va, meta, texto }) {
+    const b = el('span', 'cp-avance'), i = el('i'); i.style.width = `${meta ? Math.min(100, (100 * va) / meta) : 0}%`; b.append(i);
+    return el('span', 'cp-avance-f', b, el('small', '', `${int(va)} de ${int(meta)} ${texto}`));
+  }
+  function fila(p) {
+    const cuando = p.decide ? `se decide el ${day(p.decide)}` : null;
+    return recuerda(el('details', 'cp-tema cp-prueba',
+      el('summary', '',
+        el('span', '', el('span', `cp-punto ${p.estado.tono}`), el('b', '', junto(p.nombre)), el('small', '', [p.estado.texto, cuando].filter(Boolean).join(' · ')), p.progreso && barra(p.progreso)),
+        el('span', '', el('b', p.valor_tono ?? '', junto(p.valor)), el('small', '', junto(p.valor_sub)))),
+      el('p', '', `${p.que}${p.desde ? ` (desde el ${day(p.desde)})` : ''}.`),
+      p.hechos.length ? el('ul', '', ...p.hechos.map(([que, dato, tono]) => el('li', '', el('span', '', que), el('span', tono ?? '', junto(dato))))) : null,
+      el('p', '', el('b', '', 'Qué lo decide: '), `${p.criterio}.`)), p.id);
+  }
+  dash.onData(() => {
+    const d = dash.data('pruebas'), filas = d.status === 'ok' ? d.data.filter((f) => f.id !== 'fechas') : [];
+    caja.hidden = !filas.length;
+    if (caja.hidden) return;
+    const fechas = d.data.find((f) => f.id === 'fechas')?.fechas ?? [], mirar = filas.filter((f) => f.estado.tono !== 'ok').length;
+    const mas = fechas.length > VER ? el('button', 'cp-mas', todas ? 'Ver menos' : `Ver las ${fechas.length} fechas`) : null;
+    if (mas) { mas.type = 'button'; mas.addEventListener('click', () => { todas = !todas; caja.pinta(); }); }
+    caja.pinta = () => pinta(filas, fechas, mirar); caja.pinta();
+    function pinta() {
+      if (mas) mas.textContent = todas ? 'Ver menos' : `Ver las ${fechas.length} fechas`;
+      caja.replaceChildren(
+        el('div', 'cp-fila', el('h2', 'cp-card-title', 'Pruebas en marcha'), el('span', 'cp-sub', `${int(filas.length)} pruebas${mirar ? ` · ${int(mirar)} para mirar` : ''}`)),
+        ...(fechas.length ? [el('div', '', el('span', 'cp-label', 'Lo próximo'), el('ul', 'cp-fechas', ...(todas ? fechas : fechas.slice(0, VER)).map((f) => el('li', '', el('b', '', day(f.fecha)), el('span', '', f.que), el('small', '', falta(f.fecha))))), mas)] : []),
+        ...GRUPOS.flatMap(([g, nombre]) => { const v = filas.filter((f) => f.grupo === g).sort((a, b) => ORDEN[a.estado.tono] - ORDEN[b.estado.tono]); return v.length ? [el('div', '', el('span', 'cp-label', nombre), ...v.map(fila))] : []; }),
+        recuerda(el('details', 'cp-ayuda', el('summary', '', 'Cómo se lee'), el('p', '', 'Toca una prueba para ver sus casos y qué la decide. El punto verde es que va como debe; el naranja, que hay algo que mirar o toca decidir; el rojo, que ha llegado a su límite o se ha parado. Las que hay que mirar salen primero. La barra es lo que le falta para poder decidir. En las de dinero, la cifra es lo ganado de verdad, con lo que ganan hoy las abiertas; donde pone «a 100 $», es la cuenta en papel, como si cada compra fuera de 100 $. Esta sección no cambia con el periodo de arriba: cada prueba cuenta desde que empezó.')), '?'),
+      );
+    }
+  });
+})();
+(() => {
+
   const { fmtWhen, fmtPrice, day, int } = window.cp;
   const caja = document.getElementById('temas'), VER = 6, DIA = 864e5;
   const el = (tag, cls, ...hijos) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...hijos.filter((h) => h != null)); return e; };
