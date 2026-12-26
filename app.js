@@ -98,14 +98,14 @@
     node.addEventListener('click', fn);
     node.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fn(); } });
   }
-  const NOMBRE = { 1: '24 horas', 182: '6 meses', 365: '1 año', 730: '2 años' }, PRIMER_DIA = Date.parse('2026-09-24');
+  const NOMBRE = { 182: '6 meses', 365: '1 año', 730: '2 años' }, PRIMER_DIA = Date.parse('2026-09-24');
   function corte(params, epocas, resumen) {
     const ahora = Date.parse(resumen?.[0]?.actualizado) || Date.now();
     const ep = params?.epoca ? (epocas ?? []).find((e) => e.id === params.epoca) : null;
     if (ep) return { desde: Date.parse(ep.fecha), ahora, epoca: ep, texto: 'desde ese cambio' };
     const dias = Number(params?.periodo) || 0;
     const nombre = NOMBRE[dias] ?? `${dias} días`, desde = Math.floor((ahora - dias * 864e5) / 36e5) * 36e5;
-    if (dias && desde > PRIMER_DIA) return { desde, ahora, epoca: null, dias, nombre, texto: `en ${dias === 1 ? 'las últimas ' : dias < 60 ? 'los últimos ' : ''}${nombre}` };
+    if (dias && desde > PRIMER_DIA) return { desde, ahora, epoca: null, dias, nombre, texto: `en ${dias < 60 ? 'los últimos ' : ''}${nombre}` };
     return { desde: 0, ahora, epoca: null, texto: 'desde el principio' };
   }
   dash.calc('reloj', { inputs: ['resumen'], title: 'Hora de los datos', description: 'Cuándo se actualizaron los datos, de donde cuentan los periodos, y lo ganado en cerradas.', fn: (resumen) => [{ actualizado: resumen[0]?.actualizado ?? null, ganancia_realizada: resumen[0]?.ganancia_realizada ?? null }] });
@@ -623,7 +623,7 @@
       const p = dash.params(), c = cp.corte(p, epocas, resumen), papel = p.modo === 'papel', r = resumen[0];
       const reales = senales.filter((s) => s.clase === 'real' && Date.parse(s.fecha) >= c.desde);
       const primera = papel ? Math.min(...senales.map((s) => Date.parse(s.fecha))) : Math.min(...operaciones.filter((o) => o.fecha).map((o) => Date.parse(o.fecha)));
-      const dias = (c.ahora - (c.desde || primera)) / 864e5, corto = dias < 1.05;
+      const dias = (c.ahora - (c.desde || primera)) / 864e5, corto = dias < 1;
       const enDias = corto ? `en ${Math.max(1, Math.round(dias * 24))} h` : `en ${cp.dec(dias, dias < 10 ? 1 : 0)} días`;
       const est = reales.map((s) => ({ s, st: cp.estado(s, papel ? 'papel' : 'dinero') }));
       const n = (st) => est.filter((x) => x.st === st).length;
