@@ -6,7 +6,7 @@ const espera = (ms, v) => new Promise((ok) => setTimeout(() => ok(v), ms));
 const AVISO = 'puerta-aviso';
 const leeAviso = () => { try { const t = sessionStorage.getItem(AVISO); sessionStorage.removeItem(AVISO); return t; } catch { return null; } };
 const guardaAviso = (t) => { try { sessionStorage.setItem(AVISO, t); } catch {  } };
-const VERSION = 'd9eaadebcd';
+const VERSION = '4b379a4a1a';
 const cargado = () => typeof window.panel?.real === 'function';
 async function ponPrograma(z, vale) {
   const b = Uint8Array.from(atob(z), (c) => c.charCodeAt(0)), s = document.createElement('script');
